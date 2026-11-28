@@ -142,8 +142,8 @@ fun MainScreen(
 
     val countLabel = when {
         rows.isEmpty() -> ""
-        grouped -> "${rows.size} location${if (rows.size == 1) "" else "s"} · ${vm.parts.size} part${if (vm.parts.size == 1) "" else "s"}"
-        else -> "${rows.size} of ${vm.parts.size} shown"
+        grouped -> "${'$'}{rows.size} location${'$'}{if (rows.size == 1) "" else "s"} · ${'$'}{vm.parts.size} part${'$'}{if (vm.parts.size == 1) "" else "s"}"
+        else -> "${'$'}{rows.size} of ${'$'}{vm.parts.size} shown"
     }
 
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
@@ -181,7 +181,7 @@ fun MainScreen(
                             Eyebrow("Inventory")
                             // Easter egg: tap the version to check for an update, every time.
                             Text(
-                                "v${BuildConfig.VERSION_NAME}",
+                                "v${'$'}{BuildConfig.VERSION_NAME}",
                                 Modifier
                                     .clip(PillShape)
                                     .clickable {
@@ -271,8 +271,8 @@ fun MainScreen(
             }
 
             sections.forEach { (sectionKey, sectionRows) ->
-                item(key = "section:$sectionKey") { SectionHeaderRow(sectionKey) }
-                itemsIndexed(sectionRows, key = { _, r -> r.partId ?: "empty:${r.location.lowercase()}" }) { index, r ->
+                item(key = "section:${'$'}sectionKey") { SectionHeaderRow(sectionKey) }
+                itemsIndexed(sectionRows, key = { _, r -> r.partId ?: "empty:${'$'}{r.location.lowercase()}" }) { index, r ->
                     PartRow(
                         row = r,
                         model = if (r.isEmpty) "" else PartsLogic.modelFor(r.partNumber, vm.modelCodes),
@@ -320,7 +320,7 @@ private fun UpdateBanner(info: UpdateInfo, onUpdate: () -> Unit, onDismiss: () -
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Update available — v${info.version}",
+                    "Update available — v${'$'}{info.version}",
                     color = c.onAccent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
                 )
                 Text(
@@ -394,7 +394,7 @@ private fun DupAlert(count: Int, onClick: () -> Unit) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "$count duplicate${if (count == 1) "" else "s"} found",
+                    "${'$'}count duplicate${'$'}{if (count == 1) "" else "s"} found",
                     color = c.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold
                 )
                 Text(
@@ -411,7 +411,10 @@ private fun DupAlert(count: Int, onClick: () -> Unit) {
 private fun Bento(parts: Int, locations: Int, models: Int) {
     val c = LocalAppColors.current
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp).height(172.dp),
+        // Was 172.dp — too short for the two stacked small tiles once a number (34sp) and
+        // its label (12sp) are both on screen, so the label got clipped by the tile's own
+        // rounded-corner clip (only a sliver of its letters showed). This leaves real room.
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp).height(196.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(
@@ -451,11 +454,11 @@ private fun SmallTile(num: String, label: String, bg: androidx.compose.ui.graphi
             .then(if (raised) Modifier.lift(Radius) else Modifier)
             .clip(Radius)
             .background(bg)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(num, color = c.text, fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1)
-        Text(label, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(num, color = c.text, fontSize = 32.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1)
+        Text(label, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -645,7 +648,7 @@ private fun PartRow(row: ListRow, model: String, showBadge: Boolean, showDivider
                         }
                         if (showBadge && row.extra > 0) {
                             Text(
-                                "+${row.extra}",
+                                "+${'$'}{row.extra}",
                                 Modifier
                                     .padding(start = 8.dp)
                                     .clip(PillShape)
