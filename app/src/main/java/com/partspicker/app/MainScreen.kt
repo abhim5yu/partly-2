@@ -142,8 +142,8 @@ fun MainScreen(
 
     val countLabel = when {
         rows.isEmpty() -> ""
-        grouped -> "${'$'}{rows.size} location${'$'}{if (rows.size == 1) "" else "s"} · ${'$'}{vm.parts.size} part${'$'}{if (vm.parts.size == 1) "" else "s"}"
-        else -> "${'$'}{rows.size} of ${'$'}{vm.parts.size} shown"
+        grouped -> "${rows.size} location${if (rows.size == 1) "" else "s"} · ${vm.parts.size} part${if (vm.parts.size == 1) "" else "s"}"
+        else -> "${rows.size} of ${vm.parts.size} shown"
     }
 
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
@@ -181,7 +181,7 @@ fun MainScreen(
                             Eyebrow("Inventory")
                             // Easter egg: tap the version to check for an update, every time.
                             Text(
-                                "v${'$'}{BuildConfig.VERSION_NAME}",
+                                "v${BuildConfig.VERSION_NAME}",
                                 Modifier
                                     .clip(PillShape)
                                     .clickable {
@@ -271,8 +271,8 @@ fun MainScreen(
             }
 
             sections.forEach { (sectionKey, sectionRows) ->
-                item(key = "section:${'$'}sectionKey") { SectionHeaderRow(sectionKey) }
-                itemsIndexed(sectionRows, key = { _, r -> r.partId ?: "empty:${'$'}{r.location.lowercase()}" }) { index, r ->
+                item(key = "section:${sectionKey}") { SectionHeaderRow(sectionKey) }
+                itemsIndexed(sectionRows, key = { _, r -> r.partId ?: "empty:${r.location.lowercase()}" }) { index, r ->
                     PartRow(
                         row = r,
                         model = if (r.isEmpty) "" else PartsLogic.modelFor(r.partNumber, vm.modelCodes),
@@ -320,7 +320,7 @@ private fun UpdateBanner(info: UpdateInfo, onUpdate: () -> Unit, onDismiss: () -
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Update available — v${'$'}{info.version}",
+                    "Update available — v${info.version}",
                     color = c.onAccent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
                 )
                 Text(
@@ -394,7 +394,7 @@ private fun DupAlert(count: Int, onClick: () -> Unit) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "${'$'}count duplicate${'$'}{if (count == 1) "" else "s"} found",
+                    "${count} duplicate${if (count == 1) "" else "s"} found",
                     color = c.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold
                 )
                 Text(
@@ -648,7 +648,7 @@ private fun PartRow(row: ListRow, model: String, showBadge: Boolean, showDivider
                         }
                         if (showBadge && row.extra > 0) {
                             Text(
-                                "+${'$'}{row.extra}",
+                                "+${row.extra}",
                                 Modifier
                                     .padding(start = 8.dp)
                                     .clip(PillShape)

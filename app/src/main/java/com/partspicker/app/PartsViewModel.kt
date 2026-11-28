@@ -816,7 +816,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             }
             backupStatus = "Backup saved."
         } catch (e: Exception) {
-            backupStatus = "Export failed: ${'$'}{e.message}"
+            backupStatus = "Export failed: ${e.message}"
         }
     }
 
@@ -836,7 +836,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             scriptToken = storage.loadScriptToken()
             backupStatus = "Backup restored."
         } catch (e: Exception) {
-            backupStatus = "Restore failed: ${'$'}{e.message}"
+            backupStatus = "Restore failed: ${e.message}"
         }
     }
 }
