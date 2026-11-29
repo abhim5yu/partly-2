@@ -549,6 +549,38 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Bridges a sheet entry into the app's own part database: upserts [partNumber] at
+     * [location], and adds [location] to Saved locations if it's new. Used right after a
+     * successful [addToSheet] when the sheet has boxes that look like a part number and a
+     * location, so one tap fills in both the Google Sheet and the app's own inventory. No
+     * conflict dialogs here — unlike [addPart], this is a fast bulk stock-take path, not the
+     * main Add-part form.
+     */
+    fun addPartFromSheet(partNumber: String, location: String) {
+        val pn = partNumber.trim()
+        val loc = location.trim()
+        if (pn.isEmpty() || loc.isEmpty()) return
+        val existing = parts.firstOrNull { it.location.equals(loc, ignoreCase = true) }
+        parts = if (existing != null) {
+            parts.map { if (it.id == existing.id) it.copy(partNumber = pn) else it }
+        } else {
+            parts + Part(PartsLogic.makeId(), pn, loc)
+        }
+        storage.saveParts(parts)
+        if (locations.none { it.value.equals(loc, ignoreCase = true) }) {
+            locations = locations + LocationItem(PartsLogic.makeId(), loc, "Other locations")
+            storage.saveLocations(locations)
+        }
+    }
+
+    /**
+     * Public version of the home screen's next-location logic, for the sheet's location box:
+     * steps to the next Saved location after [current] if it is one, else increments the
+     * location code itself (same rule [stepLocationNext] uses on the home screen).
+     */
+    fun nextLocationSuggestion(current: String): String = suggestNextLocation(current)
+
     // ---------------- Parts ----------------
 
     fun addPart() {
