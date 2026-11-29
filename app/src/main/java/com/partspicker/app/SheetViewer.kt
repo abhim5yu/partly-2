@@ -62,6 +62,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +84,24 @@ private data class SheetRowView(val rowNum: Int, val cells: List<String>)
 
 // Items before the first table row: entry card, status line, table header.
 private const val TABLE_START = 3
+
+// Box labels this normalized form matches are treated as "the part number"/"the location" for
+// the app↔sheet bridge below (bridgeSubmit): lowercase, spaces stripped.
+private val PN_ALIASES = setOf("partnumber", "partno", "part#", "pn")
+private val LOC_ALIASES = setOf("partlocation", "location", "loc")
+private fun normalizedLabel(s: String) = s.trim().lowercase().replace(" ", "")
+
+/**
+ * A corner radius that never exceeds a quarter of the box's own width or height. The app's
+ * usual fully-rounded pill shape looks fine on a normal button, but on a small grid box —
+ * especially one close to square — a 14dp+ radius eats most of the box and it reads as an
+ * oval or a circle instead of a rectangle. Capping the radius by the box's own size keeps
+ * every box looking like a box, whatever size it ends up being on the grid.
+ */
+private fun boxShape(widthDp: Dp, heightDp: Dp): Shape {
+    val r = minOf(14.dp, widthDp / 4, heightDp / 4)
+    return RoundedCornerShape(r)
+}
 
 /**
  * A Google Sheet in the app's own UI: input boxes (named by you, each linked to one sheet
@@ -135,7 +155,19 @@ fun SheetViewerScreen(vm: PartsViewModel, sheet: SheetLink, onBack: () -> Unit) 
         val vals = fields.map { (inputs[it.id] ?: "").trim() }
         vm.addToSheet(sheet, vals) { ok ->
             if (ok) {
+                // Bridge to the app's own part database: if this sheet has a part-number-like
+                // and a location-like box, save that part at that location here too, and
+                // advance the location box to the next Saved location for the next entry —
+                // same auto-advance the home screen's Add-part form does.
+                val pnField = fields.firstOrNull { normalizedLabel(it.label) in PN_ALIASES }
+                val locField = fields.firstOrNull { normalizedLabel(it.label) in LOC_ALIASES }
+                val pnVal = pnField?.let { inputs[it.id] }?.trim().orEmpty()
+                val locVal = locField?.let { inputs[it.id] }?.trim().orEmpty()
+                if (pnVal.isNotEmpty() && locVal.isNotEmpty()) vm.addPartFromSheet(pnVal, locVal)
                 inputs.clear()
+                if (locField != null && locVal.isNotEmpty()) {
+                    inputs[locField.id] = vm.nextLocationSuggestion(locVal)
+                }
                 addTick++
             }
         }
@@ -468,10 +500,10 @@ private fun SheetEntryCard(
 }
 
 /**
- * The input boxes as pills, placed on the boxes grid exactly as arranged. They use a fixed,
- * modest corner radius rather than the app's usual fully-rounded pill shape: a stadium shape
- * on a box this small — especially a tall, narrow one from the resize handle — turns into an
- * oval or even a circle instead of a readable rounded rectangle.
+ * The input boxes as pills, placed on the boxes grid exactly as arranged. Each box's corner
+ * radius is capped by its own size (see [boxShape]) so a small or near-square box still reads
+ * as a rectangle instead of an oval/circle, and narrow boxes drop to a smaller font so their
+ * label has a real chance of fitting instead of being ellipsized down to a couple of letters.
  */
 @Composable
 private fun EntryBoxes(
@@ -492,19 +524,24 @@ private fun EntryBoxes(
         Box(Modifier.fillMaxWidth().height(rowH * rowsUsed + gap * (rowsUsed - 1).coerceAtLeast(0))) {
             ordered.forEachIndexed { i, f ->
                 key(f.id) {
-                    val narrow = f.gw <= 2
+                    val boxW = cellW * f.gw + gap * (f.gw - 1)
                     val boxH = rowH * f.gh + gap * (f.gh - 1)
+                    // 1-cell-wide boxes are the tightest fit — shrink text/padding further so
+                    // a label like "phyqty" has a chance of showing whole instead of "ph…".
+                    val tiny = f.gw <= 1
+                    val narrow = f.gw <= 2
                     PillField(
                         value = inputs[f.id] ?: "",
                         onValueChange = { inputs[f.id] = it },
                         placeholder = f.label,
                         modifier = Modifier
                             .offset(x = (cellW + gap) * f.gx, y = (rowH + gap) * f.gy)
-                            .width(cellW * f.gw + gap * (f.gw - 1)),
+                            .width(boxW),
                         height = boxH,
-                        shape = RadiusS,
-                        fontSize = if (narrow) 13.sp else 16.sp,
-                        horizontalPadding = if (narrow) 10.dp else 18.dp,
+                        shape = boxShape(boxW, boxH),
+                        centered = tiny,
+                        fontSize = if (tiny) 11.sp else if (narrow) 13.sp else 16.sp,
+                        horizontalPadding = if (tiny) 4.dp else if (narrow) 10.dp else 18.dp,
                         imeAction = if (i == ordered.lastIndex) ImeAction.Done else ImeAction.Next,
                         onImeAction = { if (i == ordered.lastIndex) onSubmit() else onMoveNext() },
                         focusRequester = if (i == 0) firstFocus else null
@@ -588,7 +625,7 @@ private fun LayoutGridEditor(fields: List<SheetField>, onChange: (List<SheetFiel
                             .offset { IntOffset(pos.x.roundToInt(), pos.y.roundToInt()) }
                             .size(wDp, hDp)
                             .zIndex(if (active) 2f else 1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(boxShape(wDp, hDp))
                             .background(if (active) c.accent else c.accent.copy(alpha = 0.30f))
                             .pointerInput(f.id) {
                                 var origin = Offset.Zero
