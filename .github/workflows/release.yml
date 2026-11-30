@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # versionCode always increases with every run, so updates never get rejected.
-      # Change the 1.1 prefix by hand for bigger releases.
+      # Change the 1.2 prefix by hand for bigger releases.
       VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: '1.1.${{ github.run_number }}'
+      VERSION_NAME: '1.2.${{ github.run_number }}'
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +55,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
-          name: Parts Picker ${{ env.VERSION_NAME }}
+          name: Parts Picker ${{ env.VERSION_NAME }} — UI Refactoring
           target_commitish: ${{ github.sha }}
           make_latest: true
           generate_release_notes: true
