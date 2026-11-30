@@ -2,11 +2,19 @@ package com.partspicker.app
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,22 +22,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,25 +54,50 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val ROWNUM_W = 44.dp
 private val COL_W = 120.dp
 private val FIRST_COL_W = 140.dp
 
+/** (row number in the sheet, cells) */
+private typealias SheetRowData = Pair<Int, List<String>>
+
 /**
- * The whole sheet you're working on, in the app's own style: every column and every row that
- * has something in it, refreshed from Google when it opens. Swipe sideways for more columns.
+ * The whole sheet, read-only, in the app's own style: every column and every row that has
+ * something in it, refreshed from Google when it opens. Swipe sideways for more columns.
+ *
+ * Pick mode (tick button, top right): tap the first row, then the last row to select a range.
+ * From there you can save the range as one long image, or open "Take parts" — a separate
+ * checklist of just those rows where you tap each part to mark it taken. Nothing here ever
+ * writes to the sheet.
  */
 @Composable
 fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     val hScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
-    BackHandler(onBack = onClose)
+    var pickMode by remember { mutableStateOf(false) }
+    var from by remember { mutableStateOf<Int?>(null) }
+    var to by remember { mutableStateOf<Int?>(null) }
+    var taking by remember { mutableStateOf<List<SheetRowData>?>(null) }
+    var pending by remember { mutableStateOf<List<SheetRowData>>(emptyList()) }
+
+    BackHandler {
+        when {
+            taking != null -> taking = null
+            pickMode -> { pickMode = false; from = null; to = null }
+            else -> onClose()
+        }
+    }
     LaunchedEffect(sheet.id) { vm.loadSheet(sheet) }
 
     val data = if (vm.sheetDataFor == sheet.id) vm.sheetData else null
@@ -68,6 +110,56 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
     }
     fun colW(i: Int) = if (i == 0) FIRST_COL_W else COL_W
 
+    val lo = from?.let { f -> minOf(f, to ?: f) }
+    val hi = from?.let { f -> maxOf(f, to ?: f) }
+    val selected: List<SheetRowData> = remember(body, lo, hi) {
+        if (lo == null || hi == null) emptyList() else body.filter { it.first in lo..hi }
+    }
+
+    val saveImage = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val rowsToDraw = pending
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        val bmp = renderSheetImage(sheet.name, header, rowsToDraw, colCount)
+                        context.contentResolver.openOutputStream(uri)?.use {
+                            bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                        bmp.recycle()
+                        true
+                    } catch (_: Exception) {
+                        false
+                    } catch (_: OutOfMemoryError) {
+                        false
+                    }
+                }
+                Toast.makeText(
+                    context,
+                    if (ok) "Image saved." else "Couldn't save the image.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val takingRows = taking
+    if (takingRows != null) {
+        TakePartsScreen(
+            title = sheet.name,
+            rows = takingRows,
+            onBack = { taking = null },
+            onDone = { taking = null; pickMode = false; from = null; to = null }
+        )
+        return
+    }
+
+    val onTapRow: (Int) -> Unit = { r ->
+        if (from == null || to != null) { from = r; to = null } else { to = r }
+    }
+
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
@@ -75,13 +167,20 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
         ) {
             IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClose, tint = c.text)
             Column(Modifier.weight(1f).padding(start = 6.dp)) {
-                Eyebrow("Full sheet")
+                Eyebrow(if (pickMode) "Pick parts" else "Full sheet")
                 Text(
                     sheet.name,
                     color = c.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-1).sp, maxLines = 1
                 )
             }
+            IconBtn(
+                Icons.Filled.Check, "Pick parts",
+                { pickMode = !pickMode; if (!pickMode) { from = null; to = null } },
+                tint = if (pickMode) c.onAccent else c.muted,
+                background = if (pickMode) c.accent else c.surface2
+            )
+            Box(Modifier.width(8.dp))
             IconBtn(Icons.Filled.Refresh, "Refresh", { vm.loadSheet(sheet) }, tint = c.muted, background = c.surface2)
             Box(Modifier.width(8.dp))
             IconBtn(
@@ -98,6 +197,41 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
         }
         if (vm.sheetLoading) {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent, trackColor = c.surface2)
+        }
+
+        if (pickMode) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    when {
+                        lo == null -> "Tap the first row"
+                        to == null -> "Row $lo selected · tap the last row"
+                        else -> "Rows $lo–$hi · ${selected.size} to pick"
+                    },
+                    Modifier.weight(1f),
+                    color = c.text, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold
+                )
+                PillButton(
+                    "Image",
+                    onClick = {
+                        pending = selected
+                        val name = sheet.name.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').ifEmpty { "sheet" }
+                        saveImage.launch("${name}_rows_${lo}-${hi}.png")
+                    },
+                    enabled = selected.isNotEmpty(),
+                    container = c.surface2, content = c.text,
+                    height = 40.dp, fontSize = 13.sp, horizontalPadding = 16.dp
+                )
+                PillButton(
+                    "Take parts",
+                    onClick = { taking = selected },
+                    enabled = selected.isNotEmpty(),
+                    height = 40.dp, fontSize = 13.sp, horizontalPadding = 16.dp
+                )
+            }
         }
 
         Box(
@@ -151,13 +285,19 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
                             itemsIndexed(body, key = { _, p -> p.first }) { _, pair ->
                                 val rowNum = pair.first
                                 val cells = pair.second
+                                val inRange = lo != null && hi != null && rowNum in lo..hi
                                 Column {
                                     Row(
                                         Modifier
                                             .fillMaxWidth()
+                                            .clickable(enabled = pickMode) { onTapRow(rowNum) }
                                             .horizontalScroll(hScroll)
                                             .background(
-                                                if (rowNum == vm.lastAddedRow) c.accent.copy(alpha = 0.16f) else Color.Transparent
+                                                when {
+                                                    inRange -> c.accent.copy(alpha = 0.18f)
+                                                    rowNum == vm.lastAddedRow -> c.accent.copy(alpha = 0.16f)
+                                                    else -> Color.Transparent
+                                                }
                                             )
                                             .padding(vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -188,4 +328,197 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * The picked rows as their own checklist, separate from the sheet. Tap a row to mark it taken
+ * (tap again to undo). Marks live only on this screen — "Done" leaves and forgets them.
+ */
+@Composable
+private fun TakePartsScreen(
+    title: String,
+    rows: List<SheetRowData>,
+    onBack: () -> Unit,
+    onDone: () -> Unit
+) {
+    val c = LocalAppColors.current
+    var marked by remember { mutableStateOf<Set<Int>>(emptySet()) }
+
+    Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, tint = c.text)
+            Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                Eyebrow("Take parts")
+                Text(
+                    title,
+                    color = c.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-1).sp, maxLines = 1
+                )
+            }
+        }
+        Text(
+            "${marked.size} / ${rows.size} taken",
+            Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
+            color = c.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
+        )
+        LinearProgressIndicator(
+            progress = { if (rows.isEmpty()) 0f else marked.size.toFloat() / rows.size },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            color = c.accent,
+            trackColor = c.surface2
+        )
+
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(rows, key = { it.first }) { (rowNum, cells) ->
+                val done = rowNum in marked
+                val main = cells.firstOrNull { it.isNotBlank() }.orEmpty().ifEmpty { "—" }
+                val rest = cells.filter { it.isNotBlank() }.drop(1).joinToString(" · ")
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (done) c.surface2 else c.surface)
+                        .clickable { marked = if (done) marked - rowNum else marked + rowNum }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(if (done) c.accent else c.surface2),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (done) Icon(Icons.Filled.Check, null, tint = c.onAccent, modifier = Modifier.size(18.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            main,
+                            color = if (done) c.muted else c.text,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        if (rest.isNotEmpty()) {
+                            Text(
+                                rest,
+                                color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 3, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Text("#$rowNum", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PillButton(
+                "Reset",
+                onClick = { marked = emptySet() },
+                modifier = Modifier.weight(1f),
+                container = c.surface2, content = c.text
+            )
+            PillButton("Done", onClick = onDone, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/**
+ * Draws the picked rows (every column) as one tall PNG on a plain white page, so it reads the
+ * same whatever the app theme is. Very large ranges are scaled down to stay within memory.
+ */
+private fun renderSheetImage(
+    title: String,
+    header: List<String>,
+    rows: List<SheetRowData>,
+    colCount: Int
+): Bitmap {
+    val numW = 90f
+    val firstW = 320f
+    val otherW = 260f
+    val titleH = 110f
+    val headH = 80f
+    val rowH = 84f
+    val pad = 24f
+
+    var width = numW
+    for (i in 0 until colCount) width += if (i == 0) firstW else otherW
+    val height = titleH + headH + rows.size * rowH + pad
+    val s = minOf(1f, kotlin.math.sqrt(36_000_000f / (width * height)))
+
+    val bmp = Bitmap.createBitmap(
+        maxOf(1, (width * s).toInt()),
+        maxOf(1, (height * s).toInt()),
+        Bitmap.Config.ARGB_8888
+    )
+    val cv = Canvas(bmp)
+    cv.scale(s, s)
+    cv.drawColor(0xFFFFFFFF.toInt())
+
+    val ink = 0xFF1B1814.toInt()
+    val muted = 0xFF8A8378.toInt()
+    val line = 0xFFE3DED4.toInt()
+    val headBg = 0xFFF4F1EA.toInt()
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun fit(t: String, w: Float): String {
+        if (p.measureText(t) <= w) return t
+        val n = p.breakText(t, true, maxOf(0f, w - p.measureText("…")), null)
+        return t.take(n) + "…"
+    }
+
+    val range = if (rows.isEmpty()) "" else "  ·  rows ${rows.first().first}–${rows.last().first}"
+    p.typeface = Typeface.DEFAULT_BOLD
+    p.textSize = 40f
+    p.color = ink
+    cv.drawText(fit(title + range, width - 2 * pad), pad, 70f, p)
+
+    p.style = Paint.Style.FILL
+    p.color = headBg
+    cv.drawRect(0f, titleH, width, titleH + headH, p)
+    p.color = muted
+    p.textSize = 24f
+    cv.drawText("#", pad, titleH + 50f, p)
+    var x = numW
+    for (i in 0 until colCount) {
+        val w = if (i == 0) firstW else otherW
+        cv.drawText(fit(header.getOrNull(i).orEmpty().uppercase(), w - 32f), x + 16f, titleH + 50f, p)
+        x += w
+    }
+
+    rows.forEachIndexed { k, (rowNum, cells) ->
+        val y0 = titleH + headH + k * rowH
+        val base = y0 + rowH / 2f + 11f
+        p.typeface = Typeface.DEFAULT
+        p.textSize = 24f
+        p.color = muted
+        cv.drawText(rowNum.toString(), pad, base, p)
+        var cx = numW
+        for (i in 0 until colCount) {
+            val w = if (i == 0) firstW else otherW
+            val v = cells.getOrNull(i).orEmpty().ifEmpty { "—" }
+            p.typeface = if (i == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            p.textSize = 30f
+            p.color = if (v == "—") muted else ink
+            cv.drawText(fit(v, w - 32f), cx + 16f, base, p)
+            cx += w
+        }
+        p.color = line
+        cv.drawRect(0f, y0 + rowH - 1.5f, width, y0 + rowH, p)
+    }
+    return bmp
 }
