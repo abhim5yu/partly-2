@@ -47,9 +47,16 @@ val LocalNavTransparency = compositionLocalOf { 0.5f }
 
 /**
  * Floating "glass" capsule for navigation controls only (never for cards or lists).
- * Neutral tint that follows light/dark, a thin specular rim (bright on top, softer
- * below) and a faint top sheen. Compose can't blur what's behind a view, so the
- * see-through comes from the adjustable translucent tint.
+ *
+ * Compose can't blur whatever's actually behind this view (Apple's real "Liquid Glass" does
+ * — that needs a backdrop-blur library like Haze, which this project doesn't depend on), so
+ * this fakes the read of glass with layered gradients instead of real blur:
+ *  - a light base tint (a pane of glass should look barely-there, not like a solid tinted card)
+ *  - a diagonal highlight pooled toward the top-left, like light catching a curved surface,
+ *    rather than a flat top-to-bottom sheen
+ *  - a soft inner shadow pooling at the bottom, giving the pane a sense of thickness
+ *  - a brighter top / softer bottom rim, and a deeper float shadow so it reads as sitting
+ *    above the content rather than stuck to it
  */
 @Composable
 fun GlassPill(
@@ -60,23 +67,35 @@ fun GlassPill(
     val c = LocalAppColors.current
     val dark = c.bg.luminance() < 0.5f
     val t = transparency.coerceIn(0f, 1f)
-    val fill = (if (dark) Color(0xFF1B1814) else Color.White).copy(alpha = 0.94f - 0.82f * t)
-    val sheen = Brush.verticalGradient(
-        listOf(Color.White.copy(alpha = if (dark) 0.14f else 0.45f), Color.Transparent)
+    val fill = (if (dark) Color(0xFF1B1814) else Color.White).copy(alpha = 0.78f - 0.64f * t)
+    val sheen = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = if (dark) 0.26f else 0.70f),
+            Color.White.copy(alpha = if (dark) 0.05f else 0.12f),
+            Color.Transparent
+        )
+    )
+    val innerShadow = Brush.verticalGradient(
+        listOf(
+            Color.Transparent,
+            Color.Transparent,
+            (if (dark) Color.Black else c.text).copy(alpha = if (dark) 0.24f else 0.07f)
+        )
     )
     val rim = Brush.verticalGradient(
         listOf(
-            Color.White.copy(alpha = if (dark) 0.60f else 0.95f),
-            Color.White.copy(alpha = if (dark) 0.08f else 0.20f),
-            if (dark) Color.White.copy(alpha = 0.28f) else c.text.copy(alpha = 0.18f)
+            Color.White.copy(alpha = if (dark) 0.70f else 1f),
+            Color.White.copy(alpha = if (dark) 0.10f else 0.25f),
+            if (dark) Color.White.copy(alpha = 0.22f) else c.text.copy(alpha = 0.14f)
         )
     )
     Box(
         modifier
-            .lift(PillShape, 8.dp)
+            .lift(PillShape, 14.dp)
             .clip(PillShape)
             .background(fill)
             .background(sheen)
+            .background(innerShadow)
             .border(1.dp, rim, PillShape)
             .padding(5.dp)
     ) {
