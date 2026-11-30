@@ -45,22 +45,37 @@ import androidx.compose.ui.unit.sp
  * Sheets section (opened from the Sheets button in the dock). Shows the Google Sheets used
  * for stock taking by name only (Sheet1, Sheet2, ...). Individual sheets are never added to
  * the dock — it only has Sheets and Settings. Tapping a sheet opens it in the app's own UI:
- * input boxes to add entries + the latest sheet contents.
+ * input boxes to add entries + the latest sheet contents. The View button opens the same
+ * sheet read-only (full table, pick a row range, save an image, take parts).
  */
 @Composable
 fun SheetsScreen(vm: PartsViewModel, onBack: () -> Unit) {
     var viewingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var fullId by rememberSaveable { mutableStateOf<String?>(null) }
     val viewing = vm.sheetLinks.firstOrNull { it.id == viewingId }
+    val full = vm.sheetLinks.firstOrNull { it.id == fullId }
 
-    if (viewing != null) {
+    if (full != null) {
+        FullSheetScreen(vm = vm, sheet = full, onClose = { fullId = null })
+    } else if (viewing != null) {
         SheetViewerScreen(vm = vm, sheet = viewing, onBack = { viewingId = null })
     } else {
-        SheetListScreen(vm, onBack = onBack, onOpen = { viewingId = it.id })
+        SheetListScreen(
+            vm,
+            onBack = onBack,
+            onOpen = { viewingId = it.id },
+            onView = { fullId = it.id }
+        )
     }
 }
 
 @Composable
-private fun SheetListScreen(vm: PartsViewModel, onBack: () -> Unit, onOpen: (SheetLink) -> Unit) {
+private fun SheetListScreen(
+    vm: PartsViewModel,
+    onBack: () -> Unit,
+    onOpen: (SheetLink) -> Unit,
+    onView: (SheetLink) -> Unit
+) {
     val c = LocalAppColors.current
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
@@ -142,6 +157,7 @@ private fun SheetListScreen(vm: PartsViewModel, onBack: () -> Unit, onOpen: (She
                         SheetCard(
                             name = sheet.name,
                             onOpen = { onOpen(sheet) },
+                            onView = { onView(sheet) },
                             onEdit = { editingId = sheet.id }
                         )
                     }
@@ -176,9 +192,12 @@ private fun SheetListScreen(vm: PartsViewModel, onBack: () -> Unit, onOpen: (She
     }
 }
 
-/** One row in the Sheets list: just the sheet's name. Tap to open; pencil to edit. */
+/**
+ * One row in the Sheets list: the sheet's name. Tap to open (add entries); View opens it
+ * read-only (pick rows / image / take parts); pencil to edit.
+ */
 @Composable
-private fun SheetCard(name: String, onOpen: () -> Unit, onEdit: () -> Unit) {
+private fun SheetCard(name: String, onOpen: () -> Unit, onView: () -> Unit, onEdit: () -> Unit) {
     val c = LocalAppColors.current
     Row(
         Modifier
@@ -196,6 +215,17 @@ private fun SheetCard(name: String, onOpen: () -> Unit, onEdit: () -> Unit) {
             color = c.text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
             maxLines = 1
         )
+        Box(
+            Modifier
+                .padding(end = 8.dp)
+                .size(width = 64.dp, height = 40.dp)
+                .clip(PillShape)
+                .background(c.accent)
+                .clickable(onClick = onView),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("View", color = c.onAccent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+        }
         IconBtn(Icons.Filled.Edit, "Edit $name", onEdit, tint = c.muted, background = c.surface2, size = 40.dp)
     }
 }
