@@ -14,7 +14,7 @@ android {
         targetSdk = 34
         // CI sets VERSION_CODE / VERSION_NAME on every release build; these are local-build fallbacks.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
-        versionName = System.getenv("VERSION_NAME") ?: "1.1"
+        versionName = System.getenv("VERSION_NAME") ?: "1.2.0"
     }
 
     signingConfigs {
