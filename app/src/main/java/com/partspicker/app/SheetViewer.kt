@@ -779,7 +779,7 @@ private fun SheetRow(row: SheetRowView, highlight: Boolean, showDivider: Boolean
             Row(
                 Modifier
                     .horizontalScroll(scrollState)
-                    .padding(start = 18.dp, end = 18.dp, vertical = 16.dp),
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 row.cells.forEachIndexed { i, v ->
