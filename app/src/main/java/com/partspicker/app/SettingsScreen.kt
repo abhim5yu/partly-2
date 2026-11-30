@@ -229,6 +229,9 @@ fun SettingsScreen(
                     StatusText(vm.backupStatus, c.success)
                 }
             }
+
+            item { SettingsLabel("About") }
+            item { AboutCard() }
         }
         }
 
