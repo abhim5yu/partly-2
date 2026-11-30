@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -124,6 +125,7 @@ fun MainScreen(
 ) {
     val c = LocalAppColors.current
     val context = LocalContext.current
+    rememberPartCatalogLoaded()
     val (rows, grouped) = remember(vm.parts, vm.locations, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.searchQuery) }
     val sections = remember(rows) { rows.groupBy { PartsLogic.sectionKeyOf(it.location) } }
     val dupCount = remember(vm.parts, vm.ignoredDups) {
@@ -478,6 +480,8 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     val locFocus = remember { FocusRequester() }
     var locFocused by remember { mutableStateOf(false) }
     var dismissed by remember { mutableStateOf(false) }
+    var pnFocused by remember { mutableStateOf(false) }
+    var pnDismissed by remember { mutableStateOf(false) }
 
     val query = vm.locationInput.trim()
     val matches = remember(query, vm.locations) {
@@ -485,6 +489,12 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
         else vm.locations.filter { it.value.contains(query, ignoreCase = true) }.take(50)
     }
     val showSuggestions = locFocused && query.isNotEmpty() && !dismissed
+
+    // Part-number suggestions from the app's own part list (saved from a sheet).
+    val pnMatches = if (pnFocused && !pnDismissed) PartCatalog.search(vm.partNumberInput) else emptyList()
+    val pnExact = pnMatches.size == 1 &&
+        pnMatches[0].first == vm.partNumberInput.trim().uppercase().replace(" ", "")
+    val showPnSuggestions = pnMatches.isNotEmpty() && !pnExact
 
     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 22.dp)) {
         Column(
@@ -501,7 +511,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillField(
                     value = vm.partNumberInput,
-                    onValueChange = { vm.partNumberInput = it },
+                    onValueChange = { vm.partNumberInput = it; pnDismissed = false },
                     placeholder = "Part number",
                     modifier = Modifier.weight(1f),
                     height = 58.dp,
@@ -512,9 +522,51 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                     onImeAction = {
                         if (vm.locationInput.isNotBlank()) vm.addPart() else locFocus.requestFocus()
                     },
-                    focusRequester = partFocus
+                    focusRequester = partFocus,
+                    onFocusChange = { pnFocused = it }
                 )
                 PillButton("Add part", onClick = { vm.addPart() })
+            }
+
+            if (showPnSuggestions) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 280.dp)
+                        .clip(Radius)
+                        .background(c.surface2)
+                        .verticalScroll(rememberScrollState())
+                        .padding(6.dp)
+                ) {
+                    pnMatches.forEach { (pn, name) ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(RadiusS)
+                                .clickable {
+                                    vm.partNumberInput = pn
+                                    pnDismissed = true
+                                    try { locFocus.requestFocus() } catch (_: Exception) { }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                pn,
+                                color = c.text, fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1
+                            )
+                            if (name.isNotBlank()) {
+                                Text(
+                                    name,
+                                    color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -625,50 +677,66 @@ private fun PartRow(row: ListRow, model: String, showBadge: Boolean, showDivider
                 Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(Modifier.weight(W_PART), verticalAlignment = Alignment.CenterVertically) {
-                    if (row.isEmpty) {
-                        Text(
-                            "Empty",
-                            color = c.muted,
-                            fontStyle = FontStyle.Italic,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp
-                        )
-                    } else {
-                        Text(
-                            row.partNumber,
-                            Modifier.weight(1f, fill = false),
-                            color = c.text,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                        if (row.variant.isNotEmpty()) {
+                Column(Modifier.weight(W_PART)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (row.isEmpty) {
                             Text(
-                                row.variant,
-                                Modifier
-                                    .padding(start = 8.dp)
-                                    .clip(PillShape)
-                                    .background(c.surface2)
-                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                "Empty",
                                 color = c.muted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontStyle = FontStyle.Italic,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
                             )
-                        }
-                        if (showBadge && row.extra > 0) {
+                        } else {
                             Text(
-                                "+${row.extra}",
-                                Modifier
-                                    .padding(start = 8.dp)
-                                    .clip(PillShape)
-                                    .background(c.surface2)
-                                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                                color = c.accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                row.partNumber,
+                                Modifier.weight(1f, fill = false),
+                                color = c.text,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
                             )
+                            if (row.variant.isNotEmpty()) {
+                                Text(
+                                    row.variant,
+                                    Modifier
+                                        .padding(start = 8.dp)
+                                        .clip(PillShape)
+                                        .background(c.surface2)
+                                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                                    color = c.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (showBadge && row.extra > 0) {
+                                Text(
+                                    "+${row.extra}",
+                                    Modifier
+                                        .padding(start = 8.dp)
+                                        .clip(PillShape)
+                                        .background(c.surface2)
+                                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                                    color = c.accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                         }
+                    }
+                    // The part's name from the app's part list (saved from a sheet), if known.
+                    val partName = if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
+                    if (partName != null) {
+                        Text(
+                            partName,
+                            Modifier.padding(top = 3.dp, end = 6.dp),
+                            color = c.muted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 14.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Text(
