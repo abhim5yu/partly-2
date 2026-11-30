@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +82,12 @@ fun SettingsScreen(
         vm.locations.groupBy { it.group.ifEmpty { "Other locations" } }
     }
 
+    // The Back dock refracts whatever is recorded here (see Glass.kt). The dock is a sibling of
+    // this box, so it never ends up inside its own backdrop.
+    val glassBackdrop = rememberGlassBackdrop()
+
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
+        Box(Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)) {
         LazyColumn(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -223,13 +230,16 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
-        Dock(
-            label = "Back",
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
-            onClick = onBack,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
+            Dock(
+                label = "Back",
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 
     if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
