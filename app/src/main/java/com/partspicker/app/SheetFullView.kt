@@ -87,6 +87,9 @@ private fun letterOf(n: Int): String {
  * The whole sheet, read-only, in the app's own style: every column and every row that has
  * something in it, refreshed from Google when it opens. Swipe sideways for more columns.
  *
+ * Save parts to app: choose the part-number column and the part-name column and the app keeps
+ * them as its own part list (see PartCatalog.kt) for the Home dropdown.
+ *
  * Pick mode (tick button, top right): tap the first row, then the last row to select a range.
  * From there you can save the range as one long image, or open "Take parts" — a separate
  * checklist of just those rows where you tap each part to mark it taken. Nothing here ever
@@ -100,6 +103,7 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     var pickMode by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
     var from by remember { mutableStateOf<Int?>(null) }
     var to by remember { mutableStateOf<Int?>(null) }
     var taking by remember { mutableStateOf<List<SheetRowData>?>(null) }
@@ -213,6 +217,23 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
         }
         if (vm.sheetLoading) {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent, trackColor = c.surface2)
+        }
+
+        if (!pickMode && data != null && colCount > 0) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PillButton(
+                    if (showImport) "Close" else "Save parts to app",
+                    onClick = { showImport = !showImport },
+                    container = c.surface2, content = c.text,
+                    height = 40.dp, fontSize = 13.sp, horizontalPadding = 16.dp
+                )
+            }
+            if (showImport) {
+                ImportPartsCard(header = header, colCount = colCount, rows = body)
+            }
         }
 
         if (pickMode) {
@@ -342,6 +363,89 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** One tappable chip per sheet column (A · Header). Exactly one can be chosen. */
+@Composable
+private fun ColumnChips(header: List<String>, colCount: Int, chosen: Int, onChoose: (Int) -> Unit) {
+    val c = LocalAppColors.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (i in 0 until colCount) {
+            val on = i == chosen
+            Box(
+                Modifier
+                    .height(36.dp)
+                    .clip(PillShape)
+                    .background(if (on) c.accent else c.surface2)
+                    .clickable { onChoose(i) }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    letterOf(i + 1) + " · " + header.getOrNull(i).orEmpty().ifBlank { "column" },
+                    color = if (on) c.onAccent else c.text,
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Pull the part numbers and names out of the sheet into the app's own list. Defaults to column B
+ * for the part number and C for the name. Existing parts are kept; new ones are added and
+ * changed names are updated. Nothing is written to the sheet.
+ */
+@Composable
+private fun ImportPartsCard(header: List<String>, colCount: Int, rows: List<SheetRowData>) {
+    val c = LocalAppColors.current
+    val context = LocalContext.current
+    var pnCol by remember(colCount) { mutableStateOf(if (colCount >= 3) 1 else 0) }
+    var nameCol by remember(colCount) {
+        mutableStateOf(if (colCount >= 3) 2 else minOf(1, maxOf(0, colCount - 1)))
+    }
+    var status by remember { mutableStateOf("") }
+    var failed by remember { mutableStateOf(false) }
+
+    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(Radius)
+                .background(c.surface)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SectionLabel("Part number column")
+            ColumnChips(header, colCount, pnCol) { pnCol = it; status = "" }
+            SectionLabel("Part name column")
+            ColumnChips(header, colCount, nameCol) { nameCol = it; status = "" }
+            StatusText(status, if (failed) c.error else c.success)
+            PillButton(
+                "Save ${rows.size} parts to app",
+                onClick = {
+                    if (pnCol == nameCol) {
+                        failed = true
+                        status = "Pick two different columns."
+                    } else {
+                        val pairs = rows.map { (_, cells) ->
+                            cells.getOrNull(pnCol).orEmpty() to cells.getOrNull(nameCol).orEmpty()
+                        }
+                        val (added, updated, skipped) = PartCatalog.import(context, pairs)
+                        failed = false
+                        status = "$added new, $updated updated" +
+                            (if (skipped > 0) ", $skipped skipped" else "") +
+                            " · ${PartCatalog.names.size} parts in the app"
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = rows.isNotEmpty()
+            )
         }
     }
 }
