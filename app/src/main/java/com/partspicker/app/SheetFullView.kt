@@ -17,9 +17,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,6 +70,18 @@ private val FIRST_COL_W = 140.dp
 
 /** (row number in the sheet, cells) */
 private typealias SheetRowData = Pair<Int, List<String>>
+
+/** 1 -> A, 2 -> B, 27 -> AA */
+private fun letterOf(n: Int): String {
+    var x = n
+    val sb = StringBuilder()
+    while (x > 0) {
+        val r = (x - 1) % 26
+        sb.insert(0, 'A' + r)
+        x = (x - 1) / 26
+    }
+    return sb.toString()
+}
 
 /**
  * The whole sheet, read-only, in the app's own style: every column and every row that has
@@ -149,6 +163,8 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
     if (takingRows != null) {
         TakePartsScreen(
             title = sheet.name,
+            header = header,
+            colCount = colCount,
             rows = takingRows,
             onBack = { taking = null },
             onDone = { taking = null; pickMode = false; from = null; to = null }
@@ -331,18 +347,28 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
 }
 
 /**
- * The picked rows as their own checklist, separate from the sheet. Tap a row to mark it taken
- * (tap again to undo). Marks live only on this screen — "Done" leaves and forgets them.
+ * The picked rows as their own checklist, separate from the sheet. Choose which columns to
+ * show with the chips (default: B and C, the part number and name); the first chosen column is
+ * the big line, the second is the name under it. Tap a row to mark it taken (tap again to undo).
+ * Marks live only on this screen — "Done" leaves and forgets them.
  */
 @Composable
 private fun TakePartsScreen(
     title: String,
+    header: List<String>,
+    colCount: Int,
     rows: List<SheetRowData>,
     onBack: () -> Unit,
     onDone: () -> Unit
 ) {
     val c = LocalAppColors.current
     var marked by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var shown by remember(colCount) {
+        mutableStateOf<Set<Int>>(
+            if (colCount >= 3) setOf(1, 2) else (0 until colCount).take(2).toSet()
+        )
+    }
+    val shownCols = shown.sorted()
 
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
         Row(
@@ -371,53 +397,94 @@ private fun TakePartsScreen(
             trackColor = c.surface2
         )
 
+        // which columns to show
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (i in 0 until colCount) {
+                val on = i in shown
+                Box(
+                    Modifier
+                        .height(36.dp)
+                        .clip(PillShape)
+                        .background(if (on) c.accent else c.surface2)
+                        .clickable {
+                            shown = if (on) {
+                                if (shown.size > 1) shown - i else shown
+                            } else shown + i
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        letterOf(i + 1) + " · " + header.getOrNull(i).orEmpty().ifBlank { "column" },
+                        color = if (on) c.onAccent else c.text,
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                    )
+                }
+            }
+        }
+
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(rows, key = { it.first }) { (rowNum, cells) ->
                 val done = rowNum in marked
-                val main = cells.firstOrNull { it.isNotBlank() }.orEmpty().ifEmpty { "—" }
-                val rest = cells.filter { it.isNotBlank() }.drop(1).joinToString(" · ")
+                val vals = shownCols.map { cells.getOrNull(it).orEmpty().trim() }
+                val main = vals.getOrNull(0).orEmpty().ifEmpty { "—" }
+                val second = vals.getOrNull(1).orEmpty()
+                val extra = vals.drop(2).filter { it.isNotEmpty() }.joinToString(" · ")
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
                         .background(if (done) c.surface2 else c.surface)
                         .clickable { marked = if (done) marked - rowNum else marked + rowNum }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Box(
                         Modifier
-                            .size(30.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(if (done) c.accent else c.surface2),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (done) Icon(Icons.Filled.Check, null, tint = c.onAccent, modifier = Modifier.size(18.dp))
+                        if (done) Icon(Icons.Filled.Check, null, tint = c.onAccent, modifier = Modifier.size(20.dp))
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             main,
                             color = if (done) c.muted else c.text,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp,
                             textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        if (rest.isNotEmpty()) {
+                        if (second.isNotEmpty()) {
                             Text(
-                                rest,
-                                color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                                maxLines = 3, overflow = TextOverflow.Ellipsis
+                                second,
+                                color = if (done) c.muted else c.text.copy(alpha = 0.85f),
+                                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (extra.isNotEmpty()) {
+                            Text(
+                                extra,
+                                color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    Text("#$rowNum", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
