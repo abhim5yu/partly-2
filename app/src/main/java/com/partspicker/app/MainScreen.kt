@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +42,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -146,7 +148,12 @@ fun MainScreen(
         else -> "${rows.size} of ${vm.parts.size} shown"
     }
 
+    // The glass nav refracts whatever is recorded here (see Glass.kt). The nav itself is a
+    // sibling of this box, not a child, so it never ends up inside its own backdrop.
+    val glassBackdrop = rememberGlassBackdrop()
+
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
+        Box(Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -295,12 +302,15 @@ fun MainScreen(
                 }
             }
         }
+        }
 
-        NavDock(
-            onSheets = onOpenSheets,
-            onSettings = onOpenSettings,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
+            NavDock(
+                onSheets = onOpenSheets,
+                onSettings = onOpenSettings,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 }
 
