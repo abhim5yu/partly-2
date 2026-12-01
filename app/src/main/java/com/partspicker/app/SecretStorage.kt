@@ -35,6 +35,8 @@ class SecretStorage(context: Context) {
         }
     }
 
+    fun hasStoredToken(): Boolean = prefs.contains(TOKEN_KEY)
+
     fun saveToken(value: String) {
         if (value.isBlank()) {
             prefs.edit().remove(TOKEN_KEY).apply()
