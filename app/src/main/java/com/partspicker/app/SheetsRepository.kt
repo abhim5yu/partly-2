@@ -14,7 +14,11 @@ class SheetsRepository {
         val body = params.entries.joinToString("&") {
             URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
         }
-        val connection = URL(base).openConnection() as HttpURLConnection
+        val endpoint = URL(base)
+        require(endpoint.protocol.equals("https", ignoreCase = true)) {
+            "Use a secure HTTPS Google Apps Script URL."
+        }
+        val connection = endpoint.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 15000
