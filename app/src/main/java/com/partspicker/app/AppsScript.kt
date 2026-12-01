@@ -2,11 +2,11 @@ package com.partspicker.app
 
 /** Pulls the spreadsheet id out of any Google Sheets link. */
 fun sheetIdOf(url: String): String? =
-    Regex("/spreadsheets/(?:u/\d+/)?d/([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1)
+    Regex("/spreadsheets/(?:u/\\d+/)?d/([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1)
 
 /** Pulls the tab id (gid) out of a Google Sheets link, if there is one. */
 fun sheetGidOf(url: String): String? =
-    Regex("[#&?]gid=(\d+)").find(url)?.groupValues?.get(1)
+    Regex("[#&?]gid=(\\d+)").find(url)?.groupValues?.get(1)
 
 /** 1 -> "A", 2 -> "B", 27 -> "AA". */
 fun colLetter(n: Int): String {
