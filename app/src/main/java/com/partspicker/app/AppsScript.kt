@@ -37,25 +37,99 @@ private val APPS_SCRIPT = """
 // Parts Picker - Google Sheets bridge.
 // Paste this into script.google.com, then Deploy > New deployment > Web app
 // (Execute as: Me, Who has access: Anyone).
+// Requests use POST so the private token is not placed in the URL.
 var TOKEN = '__TOKEN__';
 
 function doGet(e) {
-  var p = e.parameter, res;
+  return json_({ ok: false, error: 'This bridge now requires POST. Copy the latest script from the app and redeploy it.' });
+}
+
+function doPost(e) {
+  var p = (e && e.parameter) || {};
   try {
-    if (p.token !== TOKEN) throw new Error('Wrong token - copy the script from the app again.');
+    if (!p.token || p.token !== TOKEN) throw new Error('Wrong token - copy the script from the app again.');
+    var action = p.action || 'read';
     var sh = getSheet_(p.id, p.gid);
-    if (p.action === 'add') res = addRow_(sh, JSON.parse(p.cols), JSON.parse(p.vals));
-    else if (p.action === 'note') res = addNote_(sh, Number(p.col), String(p.text));
-    else if (p.action === 'update') res = updateRow_(sh, Number(p.row), JSON.parse(p.cols), JSON.parse(p.vals));
-    else res = readAll_(sh);
+    var res;
+
+    if (action === 'read') {
+      res = readAll_(sh);
+    } else if (action === 'add') {
+      res = withWriteLock_(function() {
+        var cols = parseArray_(p.cols, 'columns');
+        var vals = parseArray_(p.vals, 'values');
+        validateCells_(sh, cols, vals);
+        return addRow_(sh, cols, vals);
+      });
+    } else if (action === 'note') {
+      res = withWriteLock_(function() {
+        var col = Number(p.col);
+        if (!Number.isInteger(col) || col < 1 || col > sh.getMaxColumns()) {
+          throw new Error('Invalid column.');
+        }
+        return addNote_(sh, col, String(p.text || ''));
+      });
+    } else if (action === 'update') {
+      res = withWriteLock_(function() {
+        var row = Number(p.row);
+        var cols = parseArray_(p.cols, 'columns');
+        var vals = parseArray_(p.vals, 'values');
+        if (!Number.isInteger(row) || row < 2 || row > sh.getMaxRows()) {
+          throw new Error('Invalid row.');
+        }
+        validateCells_(sh, cols, vals);
+        return updateRow_(sh, row, cols, vals);
+      });
+    } else {
+      throw new Error('Unknown action.');
+    }
+
     res.ok = true;
+    return json_(res);
   } catch (err) {
-    res = { ok: false, error: String(err && err.message ? err.message : err) };
+    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
   }
-  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function json_(value) {
+  return ContentService.createTextOutput(JSON.stringify(value))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function withWriteLock_(callback) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function parseArray_(raw, label) {
+  var value;
+  try {
+    value = JSON.parse(raw || '');
+  } catch (e) {
+    throw new Error('Invalid ' + label + '.');
+  }
+  if (!Array.isArray(value)) throw new Error('Invalid ' + label + '.');
+  return value;
+}
+
+function validateCells_(sh, cols, vals) {
+  if (cols.length === 0 || cols.length !== vals.length) {
+    throw new Error('Columns and values do not match.');
+  }
+  for (var i = 0; i < cols.length; i++) {
+    if (!Number.isInteger(cols[i]) || cols[i] < 1 || cols[i] > sh.getMaxColumns()) {
+      throw new Error('Invalid column.');
+    }
+  }
 }
 
 function getSheet_(id, gid) {
+  if (!id) throw new Error('Missing spreadsheet id.');
   var ss;
   try {
     ss = SpreadsheetApp.openById(id);
@@ -63,8 +137,12 @@ function getSheet_(id, gid) {
     throw new Error('Cannot open this file. If it is an Excel (.xlsx) file, open it in Google Sheets, use File > Save as Google Sheets, then add the new link in the app.');
   }
   var sheets = ss.getSheets();
-  for (var i = 0; i < sheets.length; i++) {
-    if (gid && String(sheets[i].getSheetId()) === String(gid)) return sheets[i];
+  if (!sheets.length) throw new Error('This spreadsheet has no tabs.');
+  if (gid) {
+    for (var i = 0; i < sheets.length; i++) {
+      if (String(sheets[i].getSheetId()) === String(gid)) return sheets[i];
+    }
+    throw new Error('The selected tab no longer exists. Check the Google Sheets link.');
   }
   return sheets[0];
 }
@@ -78,18 +156,14 @@ function readAll_(sh) {
   };
 }
 
-// First row (after the header) that is blank all the way across — not just in whichever
-// columns a particular box or note cares about. That's what keeps a date/note row and the
-// next batch of boxed entries from ending up sharing one row: once anything is written
-// anywhere in a row, this stops treating that row as free for the next add.
+// First row after the header that is blank across the sheet.
 function firstBlankRow_(sh) {
   var n = sh.getMaxRows();
   if (n < 2) throw new Error('The sheet has no data rows.');
-  var width = Math.max(sh.getLastColumn(), 26);
+  var width = Math.min(sh.getMaxColumns(), Math.max(sh.getLastColumn(), 26));
   var rng = sh.getRange(2, 1, n - 1, width);
   var values = rng.getValues(), bgs = rng.getBackgrounds();
   for (var i = 0; i < values.length; i++) {
-    // skip coloured separator rows (black / blue bars)
     if (bgs[i][0] !== '#ffffff') continue;
     var blank = true;
     for (var j = 0; j < values[i].length; j++) {
@@ -107,13 +181,13 @@ function addRow_(sh, cols, vals) {
     var s = String(vals[k] === null || vals[k] === undefined ? '' : vals[k]).trim();
     if (s === '') continue;
     var cell = sh.getRange(row, cols[k]);
-    if (cell.getFormula() !== '') continue; // never overwrite formulas
+    if (cell.getFormula() !== '') continue;
     var colVals = sh.getRange(2, cols[k], sh.getMaxRows() - 1, 1).getValues();
     var asNum = null;
     for (var i = 0; i < colVals.length; i++) {
       if (colVals[i][0] !== '') { asNum = typeof colVals[i][0] === 'number'; break; }
     }
-    if (asNum === null) asNum = /^[-+]?\d+(\.\d+)?${'$'}/.test(s) && !/^[-+]?0\d/.test(s);
+    if (asNum === null) asNum = /^[-+]?\\d+(\\.\\d+)?${'$'}/.test(s) && !/^[-+]?0\\d/.test(s);
     if (asNum && !isNaN(Number(s))) {
       cell.setValue(Number(s));
     } else {
@@ -125,9 +199,6 @@ function addRow_(sh, cols, vals) {
   return { row: row, written: written };
 }
 
-// Rewrites the boxed cells of a row that already exists (editing an entry after the fact),
-// instead of finding a free row like addRow_ does. Formulas are still never touched; an
-// emptied box clears that cell.
 function updateRow_(sh, row, cols, vals) {
   var written = 0;
   for (var k = 0; k < cols.length; k++) {
@@ -140,7 +211,7 @@ function updateRow_(sh, row, cols, vals) {
     for (var i = 0; i < colVals.length; i++) {
       if (colVals[i][0] !== '') { asNum = typeof colVals[i][0] === 'number'; break; }
     }
-    if (asNum === null) asNum = /^[-+]?\d+(\.\d+)?${'$'}/.test(s) && !/^[-+]?0\d/.test(s);
+    if (asNum === null) asNum = /^[-+]?\\d+(\\.\\d+)?${'$'}/.test(s) && !/^[-+]?0\\d/.test(s);
     if (asNum && !isNaN(Number(s))) {
       cell.setValue(Number(s));
     } else {
@@ -152,8 +223,6 @@ function updateRow_(sh, row, cols, vals) {
   return { row: row, written: written };
 }
 
-// One value, one cell, on its own fresh row — e.g. a date written as a heading between
-// batches of stock-take entries. col is 1-based (A=1, B=2, ...).
 function addNote_(sh, col, text) {
   var row = firstBlankRow_(sh);
   var cell = sh.getRange(row, col);
