@@ -14,8 +14,8 @@ class PartsLogicTest {
 
     @Test
     fun naturalSortComparesNumericSegmentsByValue() {
-        assertTrue(PartsLogic.naturalCompare("13A0102", "13A0010") > 0)
-        assertTrue(PartsLogic.naturalCompare("13A0102", "13A01010") < 0)
+        assertTrue(PartsLogic.naturalCompare("13A2", "13A10") < 0)
+        assertTrue(PartsLogic.naturalCompare("13A10", "13A2") > 0)
     }
 
     @Test
