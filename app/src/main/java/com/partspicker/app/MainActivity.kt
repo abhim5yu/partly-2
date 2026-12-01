@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
@@ -50,16 +51,30 @@ fun PartsPickerApp(
 ) {
     AppTheme(vm.themeMode) {
         CompositionLocalProvider(LocalNavTransparency provides vm.navTransparency) {
+            val context = LocalContext.current
+            var showOnboarding by rememberSaveable {
+                mutableStateOf(!context.getSharedPreferences("parts_picker", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("onboarding_complete", false))
+            }
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var showSheets by rememberSaveable { mutableStateOf(false) }
+            val completeOnboarding = {
+                context.getSharedPreferences("parts_picker", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("onboarding_complete", true).apply()
+                showOnboarding = false
+            }
             val listState = rememberLazyListState()
 
-            BackHandler(enabled = showSettings || showSheets) {
-                showSettings = false
-                showSheets = false
+            BackHandler(enabled = showOnboarding || showSettings || showSheets) {
+                if (showOnboarding) completeOnboarding()
+                else {
+                    showSettings = false
+                    showSheets = false
+                }
             }
 
             when {
+                showOnboarding -> OnboardingScreen(onComplete = completeOnboarding)
                 showSettings -> SettingsScreen(vm, onBack = { showSettings = false }, onExportBackup, onImportBackup)
                 showSheets -> SheetsScreen(vm, onBack = { showSheets = false })
                 else -> MainScreen(
