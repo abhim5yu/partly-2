@@ -8,6 +8,7 @@ import org.json.JSONObject
 class Storage(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("parts_picker", Context.MODE_PRIVATE)
+    private val secretStorage = SecretStorage(context)
 
     private fun <T> readArray(key: String, parse: (JSONObject) -> T): List<T>? {
         val raw = prefs.getString(key, null) ?: return null
@@ -104,11 +105,17 @@ class Storage(context: Context) {
         prefs.edit().putString(KEY_SCRIPT_URL, value).apply()
     }
 
-    /** Private token shared between the app and the pasted script. */
-    fun loadScriptToken(): String = prefs.getString(KEY_SCRIPT_TOKEN, "") ?: ""
+    /** Private token shared between the app and the pasted script; encrypted at rest. */
+    fun loadScriptToken(): String {
+        val legacy = prefs.getString(KEY_SCRIPT_TOKEN, null)
+        val token = secretStorage.loadToken(legacy)
+        if (!legacy.isNullOrBlank()) prefs.edit().remove(KEY_SCRIPT_TOKEN).apply()
+        return token
+    }
 
     fun saveScriptToken(value: String) {
-        prefs.edit().putString(KEY_SCRIPT_TOKEN, value).apply()
+        secretStorage.saveToken(value)
+        prefs.edit().remove(KEY_SCRIPT_TOKEN).apply()
     }
 
     fun loadIgnored(): List<String> {
@@ -140,27 +147,19 @@ class Storage(context: Context) {
         prefs.edit().putString(KEY_NAV_GLASS, value.toString()).apply()
     }
 
-    private val bundleKeys = listOf(
-        KEY_PARTS, KEY_LOCATIONS, KEY_MODELS, KEY_SHEETS, KEY_IGNORED, KEY_THEME,
-        KEY_NAV_GLASS, KEY_SCRIPT_URL, KEY_SCRIPT_TOKEN
-    )
-
-    /** Bundles every raw pref string as-is into one JSON file — survives reinstalls. */
+    /** Exports local parts data and preferences, never Google Sheets connection details. */
     fun exportBundle(): String {
-        val obj = JSONObject()
-        bundleKeys.forEach { key ->
-            val raw = prefs.getString(key, null)
-            if (raw != null) obj.put(key, raw)
-        }
-        return obj.toString(2)
+        val values = listOf(
+            KEY_PARTS, KEY_LOCATIONS, KEY_MODELS, KEY_IGNORED, KEY_THEME, KEY_NAV_GLASS
+        ).mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
+        return BackupCodec.exportBundle(values)
     }
 
+    /** Validates the entire file before committing any preference changes. */
     fun importBundle(json: String) {
-        val obj = JSONObject(json)
+        val values = BackupCodec.parseImport(json)
         val editor = prefs.edit()
-        bundleKeys.forEach { key ->
-            if (obj.has(key) && !obj.isNull(key)) editor.putString(key, obj.getString(key))
-        }
+        values.forEach { (key, value) -> editor.putString(key, value) }
         editor.apply()
     }
 
