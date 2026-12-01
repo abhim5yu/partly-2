@@ -109,7 +109,7 @@ class Storage(context: Context) {
     fun loadScriptToken(): String {
         val legacy = prefs.getString(KEY_SCRIPT_TOKEN, null)
         val token = secretStorage.loadToken(legacy)
-        if (!legacy.isNullOrBlank()) prefs.edit().remove(KEY_SCRIPT_TOKEN).apply()
+        if (secretStorage.hasStoredToken()) prefs.edit().remove(KEY_SCRIPT_TOKEN).apply()
         return token
     }
 
