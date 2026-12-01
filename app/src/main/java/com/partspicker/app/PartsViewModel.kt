@@ -14,15 +14,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.util.UUID
 
 data class UpdateInfo(val version: String, val url: String)
 
 class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private val storage = Storage(app)
+    private val sheetsRepository = SheetsRepository()
+    private val updateRepository = UpdateRepository()
 
     var parts by mutableStateOf<List<Part>>(emptyList()); private set
     var locations by mutableStateOf<List<LocationItem>>(emptyList()); private set
@@ -106,25 +105,6 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         storage.saveNavTransparency(navTransparency)
     }
 
-    /** Asks the GitHub "latest release" API for the newest tag + page. Throws if it can't. */
-    private fun fetchLatestRelease(): Pair<String, String> {
-        val url = URL("https://api.github.com/repos/abhim5yu/partly-2/releases/latest")
-        val conn = url.openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "GET"
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val obj = JSONObject(body)
-            val tag = obj.optString("tag_name", "").removePrefix("v").removePrefix("V")
-            val htmlUrl = obj.optString("html_url", "https://github.com/abhim5yu/partly-2/releases")
-            return tag to htmlUrl
-        } finally {
-            conn.disconnect()
-        }
-    }
-
     /**
      * Checks the GitHub "latest release" API once per app session and, if its tag
      * differs from the currently installed version, surfaces an update banner.
@@ -136,7 +116,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         updateCheckStarted = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val (tag, htmlUrl) = fetchLatestRelease()
+                val (tag, htmlUrl) = updateRepository.fetchLatestRelease()
                 if (tag.isNotEmpty() && tag != currentVersion) {
                     withContext(Dispatchers.Main) {
                         updateInfo = UpdateInfo(tag, htmlUrl)
@@ -155,7 +135,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     fun checkForUpdateNow(currentVersion: String, onResult: (String) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val message = try {
-                val (tag, htmlUrl) = fetchLatestRelease()
+                val (tag, htmlUrl) = updateRepository.fetchLatestRelease()
                 if (tag.isNotEmpty() && tag != currentVersion) {
                     withContext(Dispatchers.Main) { updateInfo = UpdateInfo(tag, htmlUrl) }
                     "Update available — v$tag"
@@ -290,34 +270,9 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         else -> e.message?.takeIf { it.isNotBlank() } ?: "Something went wrong."
     }
 
-    /** Calls the pasted Apps Script web app (plain GET) and returns its JSON answer. Blocking — call off the main thread. */
-    private fun callScript(params: Map<String, String>): JSONObject {
-        val base = scriptUrl.trim()
-        if (base.isEmpty()) throw IllegalStateException("Connect Google first.")
-        val query = params.entries.joinToString("&") {
-            URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
-        }
-        val full = base + (if ('?' in base) "&" else "?") + query
-        val conn = URL(full).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "GET"
-            conn.connectTimeout = 15000
-            conn.readTimeout = 60000
-            conn.instanceFollowRedirects = true
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-            return try {
-                JSONObject(body)
-            } catch (e: Exception) {
-                throw IllegalStateException(
-                    "The script didn't answer properly. Check it's deployed as a Web app with access set to Anyone."
-                )
-            }
-        } finally {
-            conn.disconnect()
-        }
-    }
+    /** Calls the Apps Script transport. Blocking — call off the main thread. */
+    private fun callScript(params: Map<String, String>): JSONObject =
+        sheetsRepository.call(scriptUrl, params)
 
     /** First time a sheet loads with no boxes yet: make one per header cell (up to 5). */
     private fun seedFieldsIfNeeded(sheetId: String, values: List<List<String>>) {
@@ -843,9 +798,9 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportBackup(uri: Uri) {
         try {
-            getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(storage.exportBundle().toByteArray())
-            }
+            val output = getApplication<Application>().contentResolver.openOutputStream(uri)
+                ?: throw IllegalStateException("Could not create the backup file.")
+            output.use { it.write(storage.exportBundle().toByteArray()) }
             backupStatus = "Backup saved."
         } catch (e: Exception) {
             backupStatus = "Export failed: ${e.message}"
@@ -860,12 +815,10 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             parts = storage.loadParts() ?: emptyList()
             locations = storage.loadLocations() ?: emptyList()
             modelCodes = storage.loadModelCodes()
-            sheetLinks = storage.loadSheetLinks()
             ignoredDups = storage.loadIgnored()
             themeMode = storage.loadTheme()
             navTransparency = storage.loadNavTransparency()
-            scriptUrl = storage.loadScriptUrl()
-            scriptToken = storage.loadScriptToken()
+            // Google Sheets links and credentials are intentionally left unchanged.
             backupStatus = "Backup restored."
         } catch (e: Exception) {
             backupStatus = "Restore failed: ${e.message}"
