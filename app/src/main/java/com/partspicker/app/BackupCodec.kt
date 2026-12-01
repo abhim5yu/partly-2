@@ -64,7 +64,7 @@ object BackupCodec {
             val item = array.optJSONObject(index)
                 ?: throw IllegalArgumentException("Backup contains an invalid data entry.")
             required.forEach { key ->
-                require(item.has(key) && !item.isNull(key) && item.optString(key).isNotBlank()) {
+                require(item.has(key) && !item.isNull(key) && item.opt(key) is String && item.optString(key).isNotBlank()) {
                     "Backup contains an incomplete data entry."
                 }
             }
