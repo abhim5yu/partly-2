@@ -50,12 +50,17 @@ fun AppSheets(vm: PartsViewModel) {
 private fun DupAddSheet(vm: PartsViewModel, p: PendingDup) {
     val c = LocalAppColors.current
     AppSheet(onDismiss = vm::cancelDupAdd) {
-        Text(
-            "Part \"${p.partNumber}\" is already in ${if (p.elsewhere.size == 1) "this location" else "these locations"}. " +
-                "Do you want to add it to \"${p.location}\" too?",
+        Column(
             Modifier.padding(start = 4.dp, end = 4.dp, bottom = 18.dp),
-            color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold
-        )
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("This part is already saved:", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            PartNumberText(p.partNumber, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                "Do you want to add it to \"${p.location}\" too?",
+                color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold
+            )
+        }
         ChipRow(p.elsewhere, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("Cancel", vm::cancelDupAdd, Modifier.weight(1f), container = c.surface2, content = c.text)
