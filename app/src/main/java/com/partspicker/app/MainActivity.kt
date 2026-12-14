@@ -1,6 +1,8 @@
 package com.partspicker.app
 
 import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -42,9 +44,36 @@ class MainActivity : ComponentActivity() {
                 onExportBackup = { exportLauncher.launch("parts-picker-backup.json") },
                 onImportBackup = { importLauncher.launch(arrayOf("application/json")) },
                 onScan = {
-                    GmsBarcodeScanning.getClient(this@MainActivity, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build())
+                    val options = GmsBarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                        .enableAutoZoom()
+                        .build()
+
+                    GmsBarcodeScanning.getClient(this@MainActivity, options)
                         .startScan()
-                        .addOnSuccessListener { barcode -> barcode.rawValue?.let(viewModel::saveScannedValue) }
+                        .addOnSuccessListener { barcode ->
+                            val raw = barcode.rawValue
+                            if (!raw.isNullOrBlank()) {
+                                viewModel.saveScannedValue(raw)
+                            } else {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "No barcode data found",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                        .addOnCanceledListener {
+                            Log.d("BarcodeScan", "Scan cancelled by user")
+                        }
+                        .addOnFailureListener { error ->
+                            Log.e("BarcodeScan", "Scan failed", error)
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Scanner unavailable. Check Google Play Services and try again.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                 }
             )
         }
