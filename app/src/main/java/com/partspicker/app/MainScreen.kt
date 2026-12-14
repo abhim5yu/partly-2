@@ -495,7 +495,15 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     val showSuggestions = locFocused && query.isNotEmpty() && !dismissed
 
     // Part-number suggestions from the app's own part list (saved from a sheet).
-    val pnMatches = if (pnFocused && !pnDismissed) PartCatalog.search(vm.partNumberInput) else emptyList()
+    val pnMatches = if (pnFocused && !pnDismissed) {
+        val q = vm.partNumberInput.trim()
+        val databaseMatches = vm.savedParts
+            .filter { q.isNotEmpty() && (it.partNumber.contains(q, true) || it.name.contains(q, true)) }
+            .sortedByDescending { it.activityAt }
+            .take(8)
+            .map { it.partNumber to it.name }
+        (databaseMatches + PartCatalog.search(vm.partNumberInput)).distinctBy { it.first.uppercase() }.take(8)
+    } else emptyList()
     val pnExact = pnMatches.size == 1 &&
         pnMatches[0].first == vm.partNumberInput.trim().uppercase().replace(" ", "")
     val showPnSuggestions = pnMatches.isNotEmpty() && !pnExact
@@ -549,7 +557,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                                 .heightIn(min = 52.dp)
                                 .clip(RadiusS)
                                 .clickable {
-                                    vm.partNumberInput = pn
+                                    vm.useDatabasePart(pn)
                                     pnDismissed = true
                                     try { locFocus.requestFocus() } catch (_: Exception) { }
                                 }
@@ -727,7 +735,7 @@ private fun PartRow(row: ListRow, model: String, showBadge: Boolean, showDivider
                         }
                     }
                     // The part's name from the app's part list (saved from a sheet), if known.
-                    val partName = if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
+                    val partName = if (row.isEmpty) null else vm.savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.name?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(row.partNumber)
                     if (partName != null) {
                         Text(
                             partName,
