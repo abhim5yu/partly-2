@@ -362,7 +362,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                             }
                         }
                     }
-                }                }
+                }
             }
         }
     }
