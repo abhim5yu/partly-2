@@ -571,6 +571,10 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                         .padding(6.dp)
                 ) {
                     pnMatches.forEach { (pn, name) ->
+                        val savedLocations = vm.parts
+                            .filter { it.partNumber.equals(pn, ignoreCase = true) }
+                            .map { it.location }
+                            .distinctBy { it.trim().uppercase() }
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -589,10 +593,20 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp
                             )
+                            if (savedLocations.isNotEmpty()) {
+                                Text(
+                                    savedLocations.joinToString(" · "),
+                                    color = c.muted,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             if (name.isNotBlank()) {
                                 Text(
                                     name,
-                                    color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                    color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Normal,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis
                                 )
                             }
