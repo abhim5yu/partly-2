@@ -596,7 +596,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun extractScannedPartNumber(raw: String): String {
-        val gs1Match = Regex("""(?:\\]C1)?\\(?01\\)?(\\d{14})""")
+        val gs1Match = Regex("""(?:\]C1)?\(?01\)?(\d{14})""")
             .find(raw)
             ?.groupValues
             ?.getOrNull(1)
