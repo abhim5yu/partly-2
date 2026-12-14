@@ -215,7 +215,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                             .padding(horizontal = 16.dp)
                             .fillMaxWidth()
                             .clip(Radius)
-                            .background(c.surface2)
+                            .background(c.bg)
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -287,6 +287,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         modifier = Modifier.fillMaxWidth(),
                                         height = 58.dp,
                                         fontSize = 15.sp,
+                                        background = c.surface2,
+                                        background = c.surface2,
                                         forceUppercase = false
                                     )
                                 }
@@ -306,6 +308,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         modifier = Modifier.fillMaxWidth(),
                                         height = 58.dp,
                                         fontSize = 15.sp,
+                                        background = c.surface2,
                                         fontWeight = FontWeight.Normal,
                                         forceUppercase = false
                                     )
