@@ -15,8 +15,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.android.gms.code.ScannerOptions
+import com.google.android.gms.code.GmsBarcodeScannerOptions
 import com.google.android.gms.code.GmsBarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
 
 class MainActivity : ComponentActivity() {
     private lateinit var vm: PartsViewModel
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
                 onExportBackup = { exportLauncher.launch("parts-picker-backup.json") },
                 onImportBackup = { importLauncher.launch(arrayOf("application/json")) },
                 onScan = {
-                    GmsBarcodeScanning.getClient(this@MainActivity, ScannerOptions.Builder().setBarcodeFormats(ScannerOptions.Barcode.FORMAT_ALL_FORMATS).build())
+                    GmsBarcodeScanning.getClient(this@MainActivity, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build())
                         .startScan()
                         .addOnSuccessListener { barcode -> barcode.rawValue?.let(viewModel::saveScannedValue) }
                 }
