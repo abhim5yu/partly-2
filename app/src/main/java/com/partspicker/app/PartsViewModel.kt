@@ -568,6 +568,13 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         storage.saveSavedParts(savedParts)
     }
 
+    fun addDatabasePart(partNumber: String, rawBarcodeValue: String = ""): Boolean {
+        val pn = partNumber.trim()
+        if (pn.isEmpty()) return false
+        upsertDatabasePart(pn, rawBarcodeValue = rawBarcodeValue)
+        return true
+    }
+
     fun saveScannedValue(rawValue: String) {
         val raw = rawValue.trim()
         if (raw.isEmpty()) return
