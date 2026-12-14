@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.sp
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
     var query by remember { mutableStateOf("") }
-    var newPartNumber by remember { mutableStateOf("") }
 
     val matches = vm.savedParts
         .filter {
@@ -121,8 +120,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 PillField(
-                    value = newPartNumber,
-                    onValueChange = { newPartNumber = it },
+                    value = vm.databasePartInput,
+                    onValueChange = { vm.databasePartInput = it },
                     placeholder = "Part number",
                     modifier = Modifier.weight(1f),
                     height = 58.dp,
@@ -133,7 +132,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 PillButton(
                     text = "Add",
                     onClick = {
-                        if (vm.addDatabasePart(newPartNumber)) newPartNumber = ""
+                        if (vm.addDatabasePart(vm.databasePartInput)) vm.databasePartInput = ""
                     },
                     height = 58.dp,
                     horizontalPadding = 24.dp
