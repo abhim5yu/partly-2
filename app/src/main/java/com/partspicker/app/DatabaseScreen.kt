@@ -268,7 +268,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         modifier = Modifier.fillMaxWidth(),
                                         height = 58.dp,
                                         mono = true,
-                                        fontSize = 15.sp
+                                        fontSize = 15.sp,
+                                        background = c.surface2
                                     )
                                 }
 
@@ -287,7 +288,6 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         modifier = Modifier.fillMaxWidth(),
                                         height = 58.dp,
                                         fontSize = 15.sp,
-                                        background = c.surface2,
                                         background = c.surface2,
                                         forceUppercase = false
                                     )
