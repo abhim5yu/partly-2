@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.gms.code.ScannerOptions
+import com.google.android.gms.code.GmsBarcodeScanning
 
 class MainActivity : ComponentActivity() {
     private lateinit var vm: PartsViewModel
@@ -37,7 +39,12 @@ class MainActivity : ComponentActivity() {
             PartsPickerApp(
                 vm = viewModel,
                 onExportBackup = { exportLauncher.launch("parts-picker-backup.json") },
-                onImportBackup = { importLauncher.launch(arrayOf("application/json")) }
+                onImportBackup = { importLauncher.launch(arrayOf("application/json")) },
+                onScan = {
+                    GmsBarcodeScanning.getClient(this@MainActivity, ScannerOptions.Builder().setBarcodeFormats(ScannerOptions.Barcode.FORMAT_ALL_FORMATS).build())
+                        .startScan()
+                        .addOnSuccessListener { barcode -> barcode.rawValue?.let(viewModel::saveScannedValue) }
+                }
             )
         }
     }
@@ -47,7 +54,8 @@ class MainActivity : ComponentActivity() {
 fun PartsPickerApp(
     vm: PartsViewModel = viewModel(),
     onExportBackup: () -> Unit = {},
-    onImportBackup: () -> Unit = {}
+    onImportBackup: () -> Unit = {},
+    onScan: () -> Unit = {}
 ) {
     AppTheme(vm.themeMode) {
         CompositionLocalProvider(LocalNavTransparency provides vm.navTransparency) {
@@ -58,6 +66,7 @@ fun PartsPickerApp(
             }
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var showSheets by rememberSaveable { mutableStateOf(false) }
+            var showDatabase by rememberSaveable { mutableStateOf(false) }
             val completeOnboarding = {
                 context.getSharedPreferences("parts_picker", android.content.Context.MODE_PRIVATE)
                     .edit().putBoolean("onboarding_complete", true).apply()
@@ -65,11 +74,12 @@ fun PartsPickerApp(
             }
             val listState = rememberLazyListState()
 
-            BackHandler(enabled = showOnboarding || showSettings || showSheets || vm.searchQuery.isNotBlank()) {
+            BackHandler(enabled = showOnboarding || showSettings || showSheets || showDatabase || vm.searchQuery.isNotBlank()) {
                 if (showOnboarding) completeOnboarding()
-                else if (showSettings || showSheets) {
+                else if (showSettings || showSheets || showDatabase) {
                     showSettings = false
                     showSheets = false
+                    showDatabase = false
                 } else {
                     vm.searchQuery = ""
                 }
@@ -79,11 +89,13 @@ fun PartsPickerApp(
                 showOnboarding -> OnboardingScreen(onComplete = completeOnboarding)
                 showSettings -> SettingsScreen(vm, onBack = { showSettings = false }, onExportBackup, onImportBackup)
                 showSheets -> SheetsScreen(vm, onBack = { showSheets = false })
+                showDatabase -> DatabaseScreen(vm, onBack = { showDatabase = false }, onScan = onScan)
                 else -> MainScreen(
                     vm,
                     listState,
                     onOpenSheets = { showSheets = true },
-                    onOpenSettings = { showSettings = true }
+                    onOpenSettings = { showSettings = true },
+                    onOpenDatabase = { showDatabase = true }
                 )
             }
 
