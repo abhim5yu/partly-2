@@ -207,7 +207,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     var pn by remember(part.partNumber, part.name) { mutableStateOf(part.partNumber) }
                     var name by remember(part.partNumber, part.name) { mutableStateOf(part.name) }
                     var location by remember(part.partNumber, locationValues) {
-                        mutableStateOf(locationValues.joinToString(", "))
+                        mutableStateOf(locationValues.joinToString(" · "))
                     }
 
                     Column(
@@ -320,10 +320,22 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         text = "Save",
                                         onClick = {
                                             if (vm.updateDatabasePart(part.partNumber, pn, name)) {
-                                                val newLocation = location.trim()
-                                                if (newLocation.isNotEmpty()) {
+                                                val newLocations = location.split(" · ").map { it.trim() }
+                                                if (newLocations.size == locationValues.size &&
+                                                    newLocations.none { it.isEmpty() }
+                                                ) {
                                                     partRows.forEach { row ->
-                                                        vm.updatePart(row.id, pn, newLocation, row.variant)
+                                                        val oldLocationIndex = locationValues.indexOfFirst {
+                                                            it.equals(row.location, true)
+                                                        }
+                                                        if (oldLocationIndex >= 0) {
+                                                            vm.updatePart(
+                                                                row.id,
+                                                                pn,
+                                                                newLocations[oldLocationIndex],
+                                                                row.variant
+                                                            )
+                                                        }
                                                     }
                                                 }
                                                 expanded = false
