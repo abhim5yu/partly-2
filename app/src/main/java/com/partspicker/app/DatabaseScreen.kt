@@ -115,13 +115,47 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SectionLabel("New database entry")
+            if (vm.pendingScannedRawValue.isNotBlank()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(Radius)
+                        .background(c.surface2)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "SCANNED DATA — REVIEW",
+                        color = c.muted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Text(
+                        vm.pendingScannedRawValue,
+                        color = c.text,
+                        fontSize = 12.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (vm.scanReviewMessage.isNotBlank()) {
+                Text(
+                    vm.scanReviewMessage,
+                    color = c.muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 PillField(
                     value = vm.databasePartInput,
-                    onValueChange = { vm.databasePartInput = it },
+                    onValueChange = { vm.onDatabasePartInputChanged(it) },
                     placeholder = "Part number",
                     modifier = Modifier.weight(1f),
                     height = 58.dp,
