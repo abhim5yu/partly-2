@@ -555,7 +555,6 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                         ) {
                             PartNumberText(
                                 pn,
-                                color = c.text,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp
                             )
