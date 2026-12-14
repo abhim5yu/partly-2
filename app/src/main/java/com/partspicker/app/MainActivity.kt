@@ -65,11 +65,13 @@ fun PartsPickerApp(
             }
             val listState = rememberLazyListState()
 
-            BackHandler(enabled = showOnboarding || showSettings || showSheets) {
+            BackHandler(enabled = showOnboarding || showSettings || showSheets || vm.searchQuery.isNotBlank()) {
                 if (showOnboarding) completeOnboarding()
-                else {
+                else if (showSettings || showSheets) {
                     showSettings = false
                     showSheets = false
+                } else {
+                    vm.searchQuery = ""
                 }
             }
 
