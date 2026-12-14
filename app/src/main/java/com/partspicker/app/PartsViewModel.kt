@@ -34,6 +34,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     var searchQuery by mutableStateOf("")
     var partNumberInput by mutableStateOf("")
+    var databasePartInput by mutableStateOf("")
+    var pendingScannedRawValue by mutableStateOf("")
     var locationInput by mutableStateOf("")
     var locationLocked by mutableStateOf(false)
     var formError by mutableStateOf("")
@@ -568,29 +570,60 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         storage.saveSavedParts(savedParts)
     }
 
-    fun addDatabasePart(partNumber: String, rawBarcodeValue: String = ""): Boolean {
+    fun addDatabasePart(partNumber: String, rawBarcodeValue: String = pendingScannedRawValue): Boolean {
         val pn = partNumber.trim()
         if (pn.isEmpty()) return false
-        upsertDatabasePart(pn, rawBarcodeValue = rawBarcodeValue)
+        upsertDatabasePart(pn, rawBarcodeValue = rawBarcodeValue, markUsed = false)
+        pendingScannedRawValue = ""
         return true
     }
 
-    fun saveScannedValue(rawValue: String) {
+    /**
+     * Parses a scanned payload into a proposed part number without saving it.
+     * The user must confirm it with the Database screen's Add button.
+     */
+    fun saveScannedValue(rawValue: String): Boolean {
         val raw = rawValue.trim()
-        if (raw.isEmpty()) return
+        if (raw.isEmpty()) return false
 
-        val proposed = raw.split(Regex("\\s+"), limit = 2)
-            .firstOrNull()
-            .orEmpty()
-            .trim()
-        if (proposed.isEmpty()) return
+        val proposed = extractScannedPartNumber(raw)
+        if (proposed.isEmpty()) return false
 
-        upsertDatabasePart(
-            partNumber = proposed,
-            rawBarcodeValue = raw,
-            markUsed = false
-        )
+        databasePartInput = proposed
         partNumberInput = proposed
+        pendingScannedRawValue = raw
+        return true
+    }
+
+    private fun extractScannedPartNumber(raw: String): String {
+        val gs1Match = Regex("""(?:\\]C1)?\\(?01\\)?(\\d{14})""")
+            .find(raw)
+            ?.groupValues
+            ?.getOrNull(1)
+        if (!gs1Match.isNullOrBlank()) return gs1Match
+
+        val segments = raw
+            .replace(Regex("[\\u001D\\u001E\\u001F\\r\\n\\t|/]+"), " ")
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+
+        if (segments.isEmpty()) return ""
+        val prefixedPart = segments.firstOrNull {
+            it.matches(Regex("(?i)(?:1P|P)[A-Z0-9][A-Z0-9._-]*"))
+        }
+        if (prefixedPart != null) {
+            return prefixedPart.replaceFirst(Regex("(?i)^1?P"), "")
+        }
+
+        val first = segments.first()
+        if (first.startsWith("http://", true) ||
+            first.startsWith("https://", true) ||
+            first.startsWith("www.", true) ||
+            first.startsWith("mailto:", true)
+        ) return ""
+
+        return first
     }
 
     fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String): Boolean {
