@@ -24,6 +24,25 @@ class Storage(context: Context) {
         prefs.edit().putString(key, JSONArray(items).toString()).apply()
     }
 
+    fun loadSavedParts(): List<SavedPart> = readArray(KEY_PART_DATABASE) {
+        SavedPart(
+            partNumber = it.getString("partNumber"),
+            name = it.optString("name", ""),
+            rawBarcodeValue = it.optString("rawBarcodeValue", ""),
+            addedAt = it.optLong("addedAt", 0L),
+            editedAt = it.optLong("editedAt", 0L),
+            lastUsedAt = it.optLong("lastUsedAt", 0L),
+            usageCount = it.optInt("usageCount", 0)
+        )
+    } ?: emptyList()
+
+    fun saveSavedParts(list: List<SavedPart>) = writeArray(KEY_PART_DATABASE, list.map {
+        JSONObject().put("partNumber", it.partNumber).put("name", it.name)
+            .put("rawBarcodeValue", it.rawBarcodeValue).put("addedAt", it.addedAt)
+            .put("editedAt", it.editedAt).put("lastUsedAt", it.lastUsedAt)
+            .put("usageCount", it.usageCount)
+    })
+
     fun loadParts(): List<Part>? = readArray(KEY_PARTS) {
         Part(
             it.getString("id"),
@@ -150,7 +169,7 @@ class Storage(context: Context) {
     /** Exports local parts data and preferences, never Google Sheets connection details. */
     fun exportBundle(): String {
         val values = listOf(
-            KEY_PARTS, KEY_LOCATIONS, KEY_MODELS, KEY_IGNORED, KEY_THEME, KEY_NAV_GLASS
+            KEY_PARTS, KEY_PART_DATABASE, KEY_LOCATIONS, KEY_MODELS, KEY_IGNORED, KEY_THEME, KEY_NAV_GLASS
         ).mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
         return BackupCodec.exportBundle(values)
     }
@@ -165,6 +184,7 @@ class Storage(context: Context) {
 
     companion object {
         const val KEY_PARTS = "partsPickerData"
+        const val KEY_PART_DATABASE = "partsPickerDatabase"
         const val KEY_LOCATIONS = "partsPickerLocations"
         const val KEY_MODELS = "partsPickerModelCodes"
         const val KEY_SHEETS = "partsPickerSheetLinks"
