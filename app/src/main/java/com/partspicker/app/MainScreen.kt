@@ -287,6 +287,7 @@ fun MainScreen(
                     PartRow(
                         row = r,
                         model = if (r.isEmpty) "" else PartsLogic.modelFor(r.partNumber, vm.modelCodes),
+                        savedParts = vm.savedParts,
                         showBadge = grouped,
                         showDivider = index != sectionRows.lastIndex,
                         onClick = { vm.openLocSheet(r.location) }
@@ -681,7 +682,7 @@ private fun TableHeader() {
 }
 
 @Composable
-private fun PartRow(row: ListRow, model: String, showBadge: Boolean, showDivider: Boolean, onClick: () -> Unit) {
+private fun PartRow(row: ListRow, model: String, savedParts: List<SavedPart>, showBadge: Boolean, showDivider: Boolean, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Box(Modifier.padding(horizontal = 16.dp)) {
         Column(Modifier.fillMaxWidth().background(c.surface).clickable(onClick = onClick)) {
@@ -735,7 +736,7 @@ private fun PartRow(row: ListRow, model: String, showBadge: Boolean, showDivider
                         }
                     }
                     // The part's name from the app's part list (saved from a sheet), if known.
-                    val partName = if (row.isEmpty) null else vm.savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.name?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(row.partNumber)
+                    val partName = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.name?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(row.partNumber)
                     if (partName != null) {
                         Text(
                             partName,
