@@ -487,6 +487,8 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     var dismissed by remember { mutableStateOf(false) }
     var pnFocused by remember { mutableStateOf(false) }
     var pnDismissed by remember { mutableStateOf(false) }
+    var autoFilledLocation by remember { mutableStateOf("") }
+    var autoFilledPartNumber by remember { mutableStateOf("") }
 
     val query = vm.locationInput.trim()
     val matches = remember(query, vm.locations) {
@@ -524,7 +526,24 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillField(
                     value = vm.partNumberInput,
-                    onValueChange = { vm.partNumberInput = it; pnDismissed = false },
+                    onValueChange = { value ->
+                        vm.partNumberInput = value
+                        pnDismissed = false
+                        val typedPartNumber = value.trim()
+                        val matchingLocations = vm.parts
+                            .filter { it.partNumber.equals(typedPartNumber, ignoreCase = true) }
+                            .map { it.location }
+                            .distinctBy { it.lowercase() }
+                        if (typedPartNumber.isNotEmpty() && matchingLocations.size == 1) {
+                            vm.locationInput = matchingLocations.first()
+                            autoFilledLocation = matchingLocations.first()
+                        } else if (autoFilledLocation.isNotEmpty() &&
+                            vm.locationInput.equals(autoFilledLocation, ignoreCase = true)
+                        ) {
+                            vm.locationInput = ""
+                            autoFilledLocation = ""
+                        }
+                    },
                     placeholder = "Part number",
                     modifier = Modifier.weight(1f),
                     height = 58.dp,
@@ -593,7 +612,26 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                 )
                 PillField(
                     value = vm.locationInput,
-                    onValueChange = { vm.locationInput = it; dismissed = false },
+                    onValueChange = { value ->
+                        vm.locationInput = value
+                        dismissed = false
+                        val typedLocation = value.trim()
+                        val matchingPartNumbers = vm.parts
+                            .filter { it.location.equals(typedLocation, ignoreCase = true) }
+                            .map { it.partNumber }
+                            .distinctBy { it.trim().uppercase().replace(Regex("\\s+"), "") }
+                        if (typedLocation.isNotEmpty() && matchingPartNumbers.size == 1) {
+                            vm.partNumberInput = matchingPartNumbers.first()
+                            autoFilledPartNumber = matchingPartNumbers.first()
+                            pnDismissed = true
+                        } else if (autoFilledPartNumber.isNotEmpty() &&
+                            vm.partNumberInput.equals(autoFilledPartNumber, ignoreCase = true)
+                        ) {
+                            vm.partNumberInput = ""
+                            autoFilledPartNumber = ""
+                            pnDismissed = false
+                        }
+                    },
                     placeholder = "Location",
                     modifier = Modifier.weight(1f),
                     imeAction = ImeAction.Done,
