@@ -534,7 +534,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                             .filter { it.partNumber.equals(typedPartNumber, ignoreCase = true) }
                             .map { it.location }
                             .distinctBy { it.lowercase() }
-                        if (typedPartNumber.isNotEmpty() && matchingLocations.size == 1) {
+                        if (typedPartNumber.isNotEmpty() && matchingLocations.isNotEmpty()) {
                             vm.locationInput = matchingLocations.first()
                             autoFilledLocation = matchingLocations.first()
                         } else if (autoFilledLocation.isNotEmpty() &&
@@ -620,7 +620,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                             .filter { it.location.equals(typedLocation, ignoreCase = true) }
                             .map { it.partNumber }
                             .distinctBy { it.trim().uppercase().replace(Regex("\\s+"), "") }
-                        if (typedLocation.isNotEmpty() && matchingPartNumbers.size == 1) {
+                        if (typedLocation.isNotEmpty() && matchingPartNumbers.isNotEmpty()) {
                             vm.partNumberInput = matchingPartNumbers.first()
                             autoFilledPartNumber = matchingPartNumbers.first()
                             pnDismissed = true
