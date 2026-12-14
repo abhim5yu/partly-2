@@ -131,10 +131,11 @@ private fun ConflictPartRow(label: String, partNumber: String, dotColor: Color) 
         Box(Modifier.size(10.dp).clip(CircleShape).background(dotColor))
         Column {
             Text(label, color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(
+            PartNumberText(
                 partNumber,
-                color = c.text, fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.ExtraBold, fontSize = 18.sp
+                color = c.text,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 18.sp
             )
         }
     }
@@ -174,11 +175,11 @@ private fun DupViewSheet(vm: PartsViewModel) {
                         .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
+                        PartNumberText(
                             g.partNumber,
                             Modifier.weight(1f, fill = false),
-                            color = c.text, fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.ExtraBold, fontSize = 18.sp
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp
                         )
                         Text("${g.locations.size} locations", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Box(Modifier.weight(1f))
@@ -307,10 +308,10 @@ private fun LocationSheet(vm: PartsViewModel) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(
+                                PartNumberText(
                                     p.partNumber,
-                                    color = c.text, fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.ExtraBold, fontSize = 16.sp
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp
                                 )
                                 if (p.variant.isNotEmpty()) {
                                     Text(p.variant, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
