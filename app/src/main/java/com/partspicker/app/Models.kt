@@ -2,6 +2,19 @@ package com.partspicker.app
 
 data class Part(val id: String, val partNumber: String, val location: String, val variant: String = "")
 
+/** A canonical part-number record shared by Database and every location entry. */
+data class SavedPart(
+    val partNumber: String,
+    val name: String = "",
+    val rawBarcodeValue: String = "",
+    val addedAt: Long = System.currentTimeMillis(),
+    val editedAt: Long = 0L,
+    val lastUsedAt: Long = 0L,
+    val usageCount: Int = 0
+) {
+    val activityAt: Long get() = maxOf(addedAt, editedAt, lastUsedAt)
+}
+
 data class LocationItem(val id: String, val value: String, val group: String)
 
 data class ModelCode(val id: String, val code: String, val model: String)
