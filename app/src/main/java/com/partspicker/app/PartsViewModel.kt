@@ -530,6 +530,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             parts + Part(PartsLogic.makeId(), pn, loc)
         }
         storage.saveParts(parts)
+        upsertDatabasePart(pn, markUsed = true)
         if (locations.none { it.value.equals(loc, ignoreCase = true) }) {
             locations = locations + LocationItem(PartsLogic.makeId(), loc, "Other locations")
             storage.saveLocations(locations)
@@ -773,6 +774,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (pn.isEmpty() || loc.isEmpty()) return
         parts = parts.map { if (it.id == id) it.copy(partNumber = pn, location = loc, variant = variant.trim()) else it }
         storage.saveParts(parts)
+        upsertDatabasePart(pn, markUsed = true)
         editingPartId = null
         // If the part moved to a different location, the sheet should now reflect that.
         locSheetKey = loc.lowercase()
