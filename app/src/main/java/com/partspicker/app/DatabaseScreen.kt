@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -195,14 +197,18 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 }
 
                 items(matches, key = { it.partNumber.uppercase() }) { part ->
+                    val partRows = vm.parts
+                        .filter { it.partNumber.equals(part.partNumber, true) }
+                    val locationValues = partRows
+                        .map { it.location }
+                        .distinctBy { it.lowercase() }
+
                     var expanded by remember(part.partNumber) { mutableStateOf(false) }
                     var pn by remember(part.partNumber, part.name) { mutableStateOf(part.partNumber) }
                     var name by remember(part.partNumber, part.name) { mutableStateOf(part.name) }
-
-                    val partLocations = vm.parts
-                        .filter { it.partNumber.equals(part.partNumber, true) }
-                        .map { it.location }
-                        .distinctBy { it.lowercase() }
+                    var location by remember(part.partNumber, locationValues) {
+                        mutableStateOf(locationValues.joinToString(", "))
+                    }
 
                     Column(
                         Modifier
@@ -214,86 +220,112 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { expanded = !expanded }
+                                .padding(vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 part.partNumber,
-                                Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { expanded = !expanded }
-                                    .padding(vertical = 3.dp),
+                                Modifier.weight(1f),
                                 color = c.text,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Icon(
+                                imageVector = if (expanded) {
+                                    Icons.Filled.KeyboardArrowUp
+                                } else {
+                                    Icons.Filled.KeyboardArrowDown
+                                },
+                                contentDescription = if (expanded) "Collapse details" else "Expand details",
+                                tint = c.muted.copy(alpha = 0.8f),
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
 
                         if (expanded) {
                             Column(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
-                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    "PART NUMBER",
-                                    color = c.muted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                )
-                                PillField(
-                                    value = pn,
-                                    onValueChange = { pn = it },
-                                    placeholder = "Part number",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    height = 50.dp,
-                                    mono = true,
-                                    fontSize = 15.sp
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "PART NUMBER",
+                                        color = c.muted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    )
+                                    PillField(
+                                        value = pn,
+                                        onValueChange = { pn = it },
+                                        placeholder = "Part number",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        height = 58.dp,
+                                        mono = true,
+                                        fontSize = 15.sp
+                                    )
+                                }
 
-                                Text(
-                                    "PART NAME",
-                                    color = c.muted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                )
-                                PillField(
-                                    value = name,
-                                    onValueChange = { name = it },
-                                    placeholder = "Part name",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    height = 50.dp,
-                                    fontSize = 15.sp,
-                                    forceUppercase = false
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "PART NAME",
+                                        color = c.muted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    )
+                                    PillField(
+                                        value = name,
+                                        onValueChange = { name = it },
+                                        placeholder = "Part name",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        height = 58.dp,
+                                        fontSize = 15.sp,
+                                        forceUppercase = false
+                                    )
+                                }
 
-                                Text(
-                                    "LOCATION${if (partLocations.size == 1) "" else "S"}",
-                                    color = c.muted,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                )
-                                Text(
-                                    partLocations.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-                                        ?: "No location assigned",
-                                    color = c.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "LOCATION",
+                                        color = c.muted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    )
+                                    PillField(
+                                        value = location,
+                                        onValueChange = { location = it },
+                                        placeholder = "Location",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        height = 58.dp,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        forceUppercase = false
+                                    )
+                                }
 
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     PillButton(
                                         text = "Save",
                                         onClick = {
                                             if (vm.updateDatabasePart(part.partNumber, pn, name)) {
+                                                val newLocation = location.trim()
+                                                if (newLocation.isNotEmpty()) {
+                                                    partRows.forEach { row ->
+                                                        vm.updatePart(row.id, pn, newLocation, row.variant)
+                                                    }
+                                                }
                                                 expanded = false
                                             }
                                         },
@@ -310,7 +342,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                                 expanded = false
                                             }
                                             .padding(horizontal = 8.dp, vertical = 12.dp),
-                                        color = c.muted,
+                                        color = c.accent.copy(alpha = 0.72f),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -318,7 +350,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                             }
                         }
                     }
-                }
+                }                }
             }
         }
     }
