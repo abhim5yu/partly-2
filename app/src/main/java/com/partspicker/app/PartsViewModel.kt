@@ -24,6 +24,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private val updateRepository = UpdateRepository()
 
     var parts by mutableStateOf<List<Part>>(emptyList()); private set
+    var savedParts by mutableStateOf<List<SavedPart>>(emptyList()); private set
     var locations by mutableStateOf<List<LocationItem>>(emptyList()); private set
     var modelCodes by mutableStateOf<List<ModelCode>>(emptyList()); private set
     var sheetLinks by mutableStateOf<List<SheetLink>>(emptyList()); private set
@@ -68,6 +69,12 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         parts = storage.loadParts() ?: emptyList()
+        savedParts = storage.loadSavedParts()
+        if (savedParts.isEmpty() && parts.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            savedParts = parts.distinctBy { it.partNumber.trim().uppercase() }.map { SavedPart(it.partNumber, addedAt = now) }
+            storage.saveSavedParts(savedParts)
+        }
 
         locations = storage.loadLocations() ?: run {
             val derived = parts.map { it.location }
@@ -536,6 +543,67 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun nextLocationSuggestion(current: String): String = suggestNextLocation(current)
 
+
+    // ---------------- Canonical part database ----------------
+
+    private fun partKey(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
+
+    private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false) {
+        val pn = partNumber.trim()
+        if (pn.isEmpty()) return
+        val key = partKey(pn)
+        val now = System.currentTimeMillis()
+        val existing = savedParts.firstOrNull { partKey(it.partNumber) == key }
+        savedParts = if (existing == null) {
+            savedParts + SavedPart(pn, rawBarcodeValue = rawBarcodeValue, addedAt = now,
+                lastUsedAt = if (markUsed) now else 0L, usageCount = if (markUsed) 1 else 0)
+        } else savedParts.map { item ->
+            if (partKey(item.partNumber) == key) item.copy(
+                rawBarcodeValue = rawBarcodeValue.ifBlank { item.rawBarcodeValue },
+                lastUsedAt = if (markUsed) now else item.lastUsedAt,
+                usageCount = if (markUsed) item.usageCount + 1 else item.usageCount
+            ) else item
+        }
+        storage.saveSavedParts(savedParts)
+    }
+
+    fun saveScannedValue(rawValue: String) {
+        val raw = rawValue.trim()
+        if (raw.isEmpty()) return
+        val proposed = raw.split(Regex("\\s+"), limit = 2).firstOrNull().orEmpty()
+        upsertDatabasePart(proposed, rawBarcodeValue = raw)
+        partNumberInput = proposed
+    }
+
+    fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String): Boolean {
+        val oldKey = partKey(oldPartNumber)
+        val pn = newPartNumber.trim()
+        if (pn.isEmpty()) return false
+        val newKey = partKey(pn)
+        if (savedParts.any { partKey(it.partNumber) == newKey && partKey(it.partNumber) != oldKey }) return false
+        val now = System.currentTimeMillis()
+        if (savedParts.none { partKey(it.partNumber) == oldKey }) return false
+        savedParts = savedParts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn, name = name.trim(), editedAt = now) else it }
+        parts = parts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn) else it }
+        storage.saveSavedParts(savedParts)
+        storage.saveParts(parts)
+        return true
+    }
+
+    fun useDatabasePart(partNumber: String) {
+        val pn = partNumber.trim()
+        if (pn.isEmpty()) return
+        upsertDatabasePart(pn, markUsed = true)
+        partNumberInput = pn
+    }
+
+    fun deleteDatabasePart(partNumber: String) {
+        val key = partKey(partNumber)
+        if (parts.any { partKey(it.partNumber) == key }) return
+        savedParts = savedParts.filterNot { partKey(it.partNumber) == key }
+        storage.saveSavedParts(savedParts)
+    }
+
     // ---------------- Parts ----------------
 
     fun addPart() {
@@ -574,6 +642,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun finalizeAdd(pn: String, loc: String) {
+        upsertDatabasePart(pn, markUsed = true)
         parts = parts + Part(PartsLogic.makeId(), pn, loc)
         storage.saveParts(parts)
         resetFormAfterAdd(loc)
@@ -647,6 +716,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (existing != null) {
             parts = parts.map { if (it.id == existing.id) it.copy(partNumber = p.partNumber) else it }
             storage.saveParts(parts)
+            upsertDatabasePart(p.partNumber, markUsed = true)
         }
         resetFormAfterAdd(p.location)
     }
@@ -813,6 +883,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                 ?.bufferedReader()?.use { it.readText() } ?: return
             storage.importBundle(text)
             parts = storage.loadParts() ?: emptyList()
+            savedParts = storage.loadSavedParts()
             locations = storage.loadLocations() ?: emptyList()
             modelCodes = storage.loadModelCodes()
             ignoredDups = storage.loadIgnored()
