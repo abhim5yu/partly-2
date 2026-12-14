@@ -214,27 +214,21 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { expanded = !expanded }
-                                .padding(vertical = 3.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 part.partNumber,
-                                Modifier.weight(1f),
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { expanded = !expanded }
+                                    .padding(vertical = 3.dp),
                                 color = c.text,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                if (expanded) "Close" else "Details",
-                                color = c.accent,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
                             )
                         }
 
