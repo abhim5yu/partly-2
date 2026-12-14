@@ -36,6 +36,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var partNumberInput by mutableStateOf("")
     var databasePartInput by mutableStateOf("")
     var pendingScannedRawValue by mutableStateOf("")
+    var scanReviewMessage by mutableStateOf("")
     var locationInput by mutableStateOf("")
     var locationLocked by mutableStateOf(false)
     var formError by mutableStateOf("")
@@ -572,10 +573,31 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addDatabasePart(partNumber: String, rawBarcodeValue: String = pendingScannedRawValue): Boolean {
         val pn = partNumber.trim()
-        if (pn.isEmpty()) return false
+        if (!isPlausiblePartNumber(pn)) {
+            scanReviewMessage = "Enter a valid part number before adding."
+            return false
+        }
+        val duplicate = savedParts.any { partKey(it.partNumber) == partKey(pn) }
         upsertDatabasePart(pn, rawBarcodeValue = rawBarcodeValue, markUsed = false)
         pendingScannedRawValue = ""
+        scanReviewMessage = if (duplicate) "Existing part updated." else "Part added."
         return true
+    }
+
+    fun onDatabasePartInputChanged(value: String) {
+        databasePartInput = value
+        if (pendingScannedRawValue.isNotBlank() && value.trim() != partNumberInput.trim()) {
+            pendingScannedRawValue = ""
+            scanReviewMessage = "Edited manually. Original scan data was detached."
+        }
+    }
+
+    private fun isPlausiblePartNumber(value: String): Boolean {
+        if (value.length !in 2..64) return false
+        if (value.startsWith("http", true) || value.contains("://")) return false
+        if (value.any { it.isWhitespace() || it.isISOControl() }) return false
+        return value.any { it.isLetterOrDigit() } &&
+            value.all { it.isLetterOrDigit() || it in "-_./" }
     }
 
     /**
@@ -589,9 +611,14 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val proposed = extractScannedPartNumber(raw)
         if (proposed.isEmpty()) return false
 
+        if (!isPlausiblePartNumber(proposed)) {
+            scanReviewMessage = "Barcode detected, but no reliable part number could be identified."
+            return false
+        }
         databasePartInput = proposed
         partNumberInput = proposed
         pendingScannedRawValue = raw
+        scanReviewMessage = "Review the extracted part number before adding."
         return true
     }
 
@@ -620,10 +647,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (first.startsWith("http://", true) ||
             first.startsWith("https://", true) ||
             first.startsWith("www.", true) ||
-            first.startsWith("mailto:", true)
+            first.startsWith("mailto:", true) ||
+            first.contains("@")
         ) return ""
 
-        return first
+        return first.takeIf { isPlausiblePartNumber(it) }.orEmpty()
     }
 
     fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String): Boolean {
