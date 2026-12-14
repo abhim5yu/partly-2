@@ -121,7 +121,8 @@ fun MainScreen(
     vm: PartsViewModel,
     listState: LazyListState,
     onOpenSheets: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenDatabase: () -> Unit
 ) {
     val c = LocalAppColors.current
     val context = LocalContext.current
@@ -311,6 +312,7 @@ fun MainScreen(
             NavDock(
                 onSheets = onOpenSheets,
                 onSettings = onOpenSettings,
+                onDatabase = onOpenDatabase,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
@@ -367,9 +369,10 @@ private fun SectionHeaderRow(sectionKey: String) {
 
 /** Floating glass nav: exactly two buttons — Sheets and Settings. */
 @Composable
-fun NavDock(onSheets: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun NavDock(onSheets: () -> Unit, onSettings: () -> Unit, onDatabase: () -> Unit, modifier: Modifier = Modifier) {
     GlassPill(modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            GlassButton("Database", Icons.Filled.Search, onDatabase)
             GlassButton("Sheets", Icons.Filled.TableChart, onSheets)
             GlassButton("Settings", Icons.Filled.Settings, onSettings)
         }
