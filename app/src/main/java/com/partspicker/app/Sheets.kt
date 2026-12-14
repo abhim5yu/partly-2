@@ -133,7 +133,6 @@ private fun ConflictPartRow(label: String, partNumber: String, dotColor: Color) 
             Text(label, color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             PartNumberText(
                 partNumber,
-                color = c.text,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 18.sp
             )
