@@ -10,6 +10,7 @@ import org.json.JSONObject
 object BackupCodec {
     private val exportKeys = setOf(
         Storage.KEY_PARTS,
+        Storage.KEY_PART_DATABASE,
         Storage.KEY_LOCATIONS,
         Storage.KEY_MODELS,
         Storage.KEY_IGNORED,
@@ -33,6 +34,7 @@ object BackupCodec {
                 val value = input.getString(key)
                 when (key) {
                     Storage.KEY_PARTS -> validateObjects(value, "id", "partNumber", "location")
+                    Storage.KEY_PART_DATABASE -> validateObjects(value, "partNumber")
                     Storage.KEY_LOCATIONS -> validateObjects(value, "id", "value")
                     Storage.KEY_MODELS -> validateObjects(value, "id", "code", "model")
                     Storage.KEY_IGNORED -> validateStrings(value)
