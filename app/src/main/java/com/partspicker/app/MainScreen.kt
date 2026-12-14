@@ -248,6 +248,7 @@ fun MainScreen(
                 }
 
                 item(key = "entry") { EntryCard(vm, partFocus) }
+                item(key = "part-number-guide") { PartNumberGuide() }
             }
 
             item(key = "count") {
@@ -552,10 +553,11 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text(
+                            PartNumberText(
                                 pn,
-                                color = c.text, fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1
+                                color = c.text,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 16.sp
                             )
                             if (name.isNotBlank()) {
                                 Text(
@@ -688,11 +690,9 @@ private fun PartRow(row: ListRow, model: String, showBadge: Boolean, showDivider
                                 fontSize = 14.sp
                             )
                         } else {
-                            Text(
+                            PartNumberText(
                                 row.partNumber,
                                 Modifier.weight(1f, fill = false),
-                                color = c.text,
-                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
