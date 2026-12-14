@@ -578,8 +578,18 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     fun saveScannedValue(rawValue: String) {
         val raw = rawValue.trim()
         if (raw.isEmpty()) return
-        val proposed = raw.split(Regex("\\s+"), limit = 2).firstOrNull().orEmpty()
-        upsertDatabasePart(proposed, rawBarcodeValue = raw)
+
+        val proposed = raw.split(Regex("\\s+"), limit = 2)
+            .firstOrNull()
+            .orEmpty()
+            .trim()
+        if (proposed.isEmpty()) return
+
+        upsertDatabasePart(
+            partNumber = proposed,
+            rawBarcodeValue = raw,
+            markUsed = false
+        )
         partNumberInput = proposed
     }
 
