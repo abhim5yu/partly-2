@@ -129,7 +129,7 @@ private fun decodeBarcodeBytes(bytes: ByteArray?): String? {
             .onUnmappableCharacter(CodingErrorAction.REPORT)
             .decode(ByteBuffer.wrap(bytes))
             .toString()
-            .takeIf { value -> value.isNotBlank() && value.none { it.isISOControl() && it != '\\u001D' } }
+            .takeIf { value -> value.isNotBlank() && value.none { it.isISOControl() && it.code != 29 } }
     } catch (_: Exception) {
         null
     }
