@@ -3,6 +3,10 @@ package com.partspicker.app
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -47,36 +51,87 @@ class MainActivity : ComponentActivity() {
                     val options = GmsBarcodeScannerOptions.Builder()
                         .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
                         .enableAutoZoom()
+                        .allowManualInput()
+                        .build()
+                    val scanner = GmsBarcodeScanning.getClient(this@MainActivity, options)
+                    val installRequest = ModuleInstallRequest.newBuilder()
+                        .addApi(scanner)
                         .build()
 
-                    GmsBarcodeScanning.getClient(this@MainActivity, options)
-                        .startScan()
-                        .addOnSuccessListener { barcode ->
-                            val raw = barcode.rawValue
-                            if (!raw.isNullOrBlank()) {
-                                viewModel.saveScannedValue(raw)
-                            } else {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "No barcode data found",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
-                        .addOnCanceledListener {
-                            Log.d("BarcodeScan", "Scan cancelled by user")
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Preparing scanner…",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    ModuleInstall.getClient(this@MainActivity)
+                        .installModules(installRequest)
+                        .addOnSuccessListener {
+                            scanner.startScan()
+                                .addOnSuccessListener { barcode ->
+                                    val raw = barcode.rawValue
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?: barcode.displayValue?.takeIf { it.isNotBlank() }
+                                        ?: decodeBarcodeBytes(barcode.rawBytes)
+
+                                    if (raw.isNullOrBlank()) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Code detected, but it contains no readable text.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } else if (!viewModel.saveScannedValue(raw)) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "No clear part number found. Enter it manually.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } else {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Scan ready. Review the part number and tap Add to save.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                                .addOnCanceledListener {
+                                    Log.d("BarcodeScan", "Scan cancelled by user")
+                                }
+                                .addOnFailureListener { error ->
+                                    Log.e("BarcodeScan", "Scan failed", error)
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Scanner failed. Check Google Play Services and try again.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                         }
                         .addOnFailureListener { error ->
-                            Log.e("BarcodeScan", "Scan failed", error)
+                            Log.e("BarcodeScan", "Scanner module installation failed", error)
                             Toast.makeText(
                                 this@MainActivity,
-                                "Scanner unavailable. Check Google Play Services and try again.",
+                                "Could not prepare scanner. Check Google Play Services and internet access.",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
                 }
             )
         }
+    }
+}
+
+
+private fun decodeBarcodeBytes(bytes: ByteArray?): String? {
+    if (bytes == null || bytes.isEmpty()) return null
+    return try {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
+            .takeIf { value -> value.isNotBlank() && value.none { it.isISOControl() && it != '\\u001D' } }
+    } catch (_: Exception) {
+        null
     }
 }
 
