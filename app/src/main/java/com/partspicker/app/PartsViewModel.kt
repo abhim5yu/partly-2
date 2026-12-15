@@ -118,6 +118,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         PartCatalog.ensureLoaded(getApplication<Application>())
         val existingName = savedParts.firstOrNull { partKey(it.partNumber) == key }?.name
             ?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(pn)
+        if (partNameInput.isNotBlank()) return
         if (existingName != null) {
             partNameInput = existingName
             partNameLookupStatus = "Part name found."
@@ -146,7 +147,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     storage.saveSavedParts(savedParts)
                     PartCatalog.import(getApplication<Application>(), listOf(pn to result))
-                    partNameInput = result
+                    if (partKey(partNumberInput) == key) partNameInput = result
                     partNameLookupStatus = "Part name found."
                 } else if (error != null) {
                     partNameLookupStatus = "Lookup unavailable: $error"
