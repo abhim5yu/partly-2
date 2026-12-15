@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -312,6 +313,20 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace
                 )
+                Text(
+                    "If you have an image, copy this prompt and paste it with the image, then paste the result in this box.",
+                    color = c.muted, fontSize = 12.sp, lineHeight = 17.sp
+                )
+                PillButton(
+                    "Copy AI prompt",
+                    onClick = {
+                        clipboard.setText(AnnotatedString(AI_IMPORT_PROMPT))
+                        status = "Prompt copied. Paste it with your image into an AI tool."
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    container = c.surface2,
+                    content = c.text
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton(
                         "Paste",
@@ -404,6 +419,8 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
         }
     }
 }
+
+private const val AI_IMPORT_PROMPT = "Look at this image and extract every part in this exact order: PART NUMBER | LOCATION | PART NAME. Return one part per line. Preserve exact text. If any value is missing, leave it blank. If text or handwriting is unclear, mark it UNCERTAIN. Never guess. Return only the extracted rows."
 
 data class AiImportRow(val partNumber: String, val location: String, val partName: String)
 
