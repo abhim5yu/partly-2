@@ -71,6 +71,69 @@ object PartCatalog {
         return Triple(added, updated, skipped)
     }
 
+
+    /**
+     * Imports a CSV file with part-number and part-name columns into the on-device catalogue.
+     * Accepts headers such as "part_number,part_name" or "Part Number,Description".
+     * No network requests or usage credits are involved.
+     */
+    fun importCsv(ctx: Context, csv: String): Triple<Int, Int, Int> {
+        val rows = parseCsvRows(csv)
+        if (rows.isEmpty()) return Triple(0, 0, 0)
+
+        fun headerKey(value: String) = value.trim().lowercase()
+            .replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+        val first = rows.first().map(::headerKey)
+        val pnHeaders = setOf("part_number", "partnumber", "part_no", "partno", "oem_number", "oem_no", "sku")
+        val nameHeaders = setOf("part_name", "partname", "name", "description", "part_description")
+        val pnCol = first.indexOfFirst { it in pnHeaders }
+        val nameCol = first.indexOfFirst { it in nameHeaders }
+        val hasHeader = pnCol >= 0 && nameCol >= 0
+        val partIndex = if (hasHeader) pnCol else 0
+        val nameIndex = if (hasHeader) nameCol else 1
+        val dataRows = if (hasHeader) rows.drop(1) else rows
+
+        val pairs = dataRows.mapNotNull { row ->
+            val pn = row.getOrNull(partIndex)?.trim().orEmpty()
+            val name = row.getOrNull(nameIndex)?.trim().orEmpty()
+            if (pn.isBlank() || name.isBlank()) null else pn to name
+        }
+        return import(ctx, pairs)
+    }
+
+    /** Small RFC-4180-style CSV reader supporting quoted commas and escaped quotes. */
+    private fun parseCsvRows(input: String): List<List<String>> {
+        val rows = mutableListOf<List<String>>()
+        val row = mutableListOf<String>()
+        val cell = StringBuilder()
+        var quoted = false
+        var i = 0
+        while (i < input.length) {
+            val ch = input[i]
+            when {
+                ch == '"' && quoted && i + 1 < input.length && input[i + 1] == '"' -> {
+                    cell.append('"'); i++
+                }
+                ch == '"' -> quoted = !quoted
+                ch == ',' && !quoted -> {
+                    row.add(cell.toString()); cell.setLength(0)
+                }
+                (ch == '\\n' || ch == '\\r') && !quoted -> {
+                    if (ch == '\\r' && i + 1 < input.length && input[i + 1] == '\\n') i++
+                    row.add(cell.toString()); cell.setLength(0)
+                    if (row.any { it.isNotBlank() }) rows.add(row.toList())
+                    row.clear()
+                }
+                else -> cell.append(ch)
+            }
+            i++
+        }
+        row.add(cell.toString())
+        if (row.any { it.isNotBlank() }) rows.add(row.toList())
+        return rows
+    }
+
     fun nameFor(partNumber: String): String? = names[key(partNumber)]?.takeIf { it.isNotBlank() }
 
     /** Matches that start with the text first, then ones that contain it. */
