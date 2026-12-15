@@ -709,9 +709,10 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private const val W_PART = 1.35f
-private const val W_LOC = 1.1f
-private const val W_MODEL = 0.85f
+private const val W_PART = 1.05f
+private const val W_LOC = 0.95f
+private const val W_NAME = 1.35f
+private const val W_MODEL = 0.8f
 
 @Composable
 private fun TableHeader() {
@@ -724,8 +725,9 @@ private fun TableHeader() {
                 .background(c.surface)
         ) {
             Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 12.dp)) {
-                SectionLabel("Part", Modifier.weight(W_PART))
+                SectionLabel("Part number", Modifier.weight(W_PART))
                 SectionLabel("Location", Modifier.weight(W_LOC))
+                SectionLabel("Part name", Modifier.weight(W_NAME))
                 SectionLabel("Model", Modifier.weight(W_MODEL))
             }
             HorizontalDivider(color = c.line)
@@ -787,27 +789,26 @@ private fun PartRow(row: ListRow, model: String, savedParts: List<SavedPart>, sh
                             }
                         }
                     }
-                    // The part's name from the app's part list (saved from a sheet), if known.
-                    val partName = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.name?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(row.partNumber)
-                    if (partName != null) {
-                        Text(
-                            partName,
-                            Modifier.padding(top = 3.dp, end = 6.dp),
-                            color = c.muted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 14.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
                 Text(
                     row.location,
-                    Modifier.weight(W_LOC).padding(end = 6.dp),
+                    Modifier.weight(W_LOC).padding(end = 5.dp),
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val partName = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.name?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(row.partNumber)
+                Text(
+                    partName ?: "—",
+                    Modifier.weight(W_NAME).padding(end = 5.dp),
+                    color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     if (model.isNotEmpty()) model else "—",
