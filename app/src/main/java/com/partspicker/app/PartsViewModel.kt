@@ -127,7 +127,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val (tag, htmlUrl) = updateRepository.fetchLatestRelease()
-                if (tag.isNotEmpty() && tag != currentVersion) {
+                if (isNewerVersion(tag, currentVersion)) {
                     withContext(Dispatchers.Main) {
                         updateInfo = UpdateInfo(tag, htmlUrl)
                     }
@@ -146,7 +146,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val message = try {
                 val (tag, htmlUrl) = updateRepository.fetchLatestRelease()
-                if (tag.isNotEmpty() && tag != currentVersion) {
+                if (isNewerVersion(tag, currentVersion)) {
                     withContext(Dispatchers.Main) { updateInfo = UpdateInfo(tag, htmlUrl) }
                     "Update available — v$tag"
                 } else {
