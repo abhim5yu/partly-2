@@ -604,6 +604,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onDatabasePartInputChanged(value: String) {
         databasePartInput = value
+        resolvePartName(value)
         if (pendingScannedRawValue.isNotBlank() && value.trim() != partNumberInput.trim()) {
             pendingScannedRawValue = ""
             scanReviewMessage = "Edited manually. Original scan data was detached."
