@@ -147,11 +147,13 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     storage.saveSavedParts(savedParts)
                     PartCatalog.import(getApplication<Application>(), listOf(pn to result))
-                    if (partKey(partNumberInput) == key) partNameInput = result
-                    partNameLookupStatus = "Part name found."
-                } else if (error != null) {
+                    if (partKey(partNumberInput) == key) {
+                        partNameInput = result
+                        partNameLookupStatus = "Part name found."
+                    }
+                } else if (partKey(partNumberInput) == key && error != null) {
                     partNameLookupStatus = "Lookup unavailable: $error"
-                } else {
+                } else if (partKey(partNumberInput) == key) {
                     partNameLookupStatus = "No catalogue name found. Enter the name manually."
                 }
             }
