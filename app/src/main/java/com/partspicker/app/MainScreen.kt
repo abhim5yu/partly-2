@@ -268,6 +268,15 @@ fun MainScreen(
             }
 
             item(key = "thead") { TableHeader(tableScrollState) }
+            item(key = "table-hint") {
+                Text(
+                    "Swipe sideways to see part name and model. Tap a row to view its location.",
+                    Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
+                    color = c.muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
 
             if (sections.isEmpty()) {
                 item(key = "empty") {
@@ -277,7 +286,7 @@ fun MainScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                if (vm.parts.isEmpty() && vm.locations.isEmpty()) "No parts saved yet." else "No matches.",
+                                if (vm.parts.isEmpty() && vm.locations.isEmpty()) "No parts saved yet. Add a part above to start your inventory." else "No matches. Try another part number or location.",
                                 color = c.muted,
                                 fontWeight = FontWeight.Medium
                             )
@@ -676,6 +685,15 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                     size = 52.dp
                 )
             }
+
+            Text(
+                "Known part numbers and locations can fill the other field automatically. " +
+                    if (vm.locationLocked) "Location is locked and stays after adding." else "Location is unlocked and advances after adding.",
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                color = c.muted,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
 
             StatusText(vm.formError, c.error)
 
