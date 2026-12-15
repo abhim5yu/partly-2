@@ -286,12 +286,32 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
         }
         if (open) {
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("PART NUMBER | LOCATION | PART NAME", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                Text("Copy the prompt, use it with your image in an AI tool, then paste the extracted rows here.", color = c.muted, fontSize = 12.sp, lineHeight = 17.sp)
-                PillButton("Copy AI prompt", onClick = {
-                    clipboard.setText(AnnotatedString(AI_IMPORT_PROMPT))
-                    status = "Prompt copied. Paste it with your image into an AI tool."
-                }, modifier = Modifier.fillMaxWidth(), container = c.surface2, content = c.text)
+                var customPrompt by remember { mutableStateOf(AI_IMPORT_PROMPT) }
+                Text("AI PROMPT", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Edit this prompt, clear it and write your own instructions, or restore the default. Copy it into your AI tool with the image.", color = c.muted, fontSize = 12.sp, lineHeight = 17.sp)
+                val promptScroll = rememberScrollState()
+                Box(Modifier.fillMaxWidth().heightIn(min = 130.dp, max = 220.dp).clip(Radius).background(c.surface2).padding(12.dp).verticalScroll(promptScroll)) {
+                    BasicTextField(value = customPrompt, onValueChange = { customPrompt = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, lineHeight = 19.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                        decorationBox = { inner -> Box {
+                            if (customPrompt.isEmpty()) Text("Write your own AI extraction prompt…", color = c.muted, fontSize = 13.sp)
+                            inner()
+                        } })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Copy prompt", onClick = {
+                        if (customPrompt.isNotBlank()) {
+                            clipboard.setText(AnnotatedString(customPrompt))
+                            status = "Your prompt copied. Paste it with your image into an AI tool."
+                        } else status = "Enter a prompt before copying."
+                    }, modifier = Modifier.weight(1f), enabled = customPrompt.isNotBlank())
+                    PillButton("Clear", onClick = { customPrompt = ""; status = "" },
+                        modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
+                    PillButton("Default", onClick = { customPrompt = AI_IMPORT_PROMPT; status = "Default prompt restored." },
+                        modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton("Paste", onClick = {
                         val pasted = clipboard.getText()?.text.orEmpty()
