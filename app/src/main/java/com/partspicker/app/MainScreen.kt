@@ -534,6 +534,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                     value = vm.partNumberInput,
                     onValueChange = { value ->
                         vm.partNumberInput = value
+                        vm.resolvePartName(value)
                         pnDismissed = false
                         val typedPartNumber = value.trim()
                         val matchingLocations = vm.parts
