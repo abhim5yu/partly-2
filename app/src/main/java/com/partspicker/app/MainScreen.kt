@@ -567,6 +567,20 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                 PillButton("Add part", onClick = { vm.addPart() })
             }
             StatusText(vm.partNameLookupStatus, c.muted, weight = FontWeight.Normal)
+            if (
+                vm.partNameLookupStatus.contains("manual", ignoreCase = true) ||
+                vm.partNameLookupStatus.contains("API key", ignoreCase = true) ||
+                vm.partNameLookupStatus.contains("unavailable", ignoreCase = true)
+            ) {
+                PillField(
+                    value = vm.partNameInput,
+                    onValueChange = { vm.partNameInput = it },
+                    placeholder = "Part name (manual entry)",
+                    modifier = Modifier.fillMaxWidth(),
+                    forceUppercase = false,
+                    fontWeight = FontWeight.Normal
+                )
+            }
 
             if (showPnSuggestions) {
                 Column(
