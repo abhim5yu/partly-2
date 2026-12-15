@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -205,7 +206,8 @@ fun PillField(
     focusRequester: FocusRequester? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
     horizontalPadding: Dp = 20.dp,
-    leading: (@Composable () -> Unit)? = null
+    leading: (@Composable () -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
     val c = LocalAppColors.current
     var mod = modifier
@@ -233,6 +235,7 @@ fun PillField(
             textAlign = if (centered) TextAlign.Center else TextAlign.Start
         ),
         cursorBrush = SolidColor(c.accent),
+        visualTransformation = visualTransformation,
         keyboardOptions = KeyboardOptions(
             capitalization = if (forceUppercase) KeyboardCapitalization.Characters else KeyboardCapitalization.None,
             imeAction = imeAction

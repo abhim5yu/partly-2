@@ -137,6 +137,11 @@ class Storage(context: Context) {
         prefs.edit().remove(KEY_SCRIPT_TOKEN).apply()
     }
 
+    /** Per-user SoloCatalog key; never included in backups or exported data. */
+    fun loadSoloCatalogApiKey(): String = secretStorage.loadSoloCatalogKey()
+
+    fun saveSoloCatalogApiKey(value: String) = secretStorage.saveSoloCatalogKey(value)
+
     fun loadIgnored(): List<String> {
         val raw = prefs.getString(KEY_IGNORED, null) ?: return emptyList()
         return try {

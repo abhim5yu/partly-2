@@ -37,6 +37,19 @@ class SecretStorage(context: Context) {
 
     fun hasStoredToken(): Boolean = prefs.contains(TOKEN_KEY)
 
+    /** SoloCatalog credential, encrypted with Android Keystore and separate from the Sheets token. */
+    fun loadSoloCatalogKey(): String = try {
+        prefs.getString(SOLO_CATALOG_KEY, null)?.let(::decrypt) ?: ""
+    } catch (_: Exception) {
+        prefs.edit().remove(SOLO_CATALOG_KEY).apply()
+        ""
+    }
+
+    fun saveSoloCatalogKey(value: String) {
+        if (value.isBlank()) prefs.edit().remove(SOLO_CATALOG_KEY).apply()
+        else prefs.edit().putString(SOLO_CATALOG_KEY, encrypt(value.trim())).apply()
+    }
+
     fun saveToken(value: String) {
         if (value.isBlank()) {
             prefs.edit().remove(TOKEN_KEY).apply()
@@ -83,6 +96,7 @@ class SecretStorage(context: Context) {
 
     private companion object {
         const val TOKEN_KEY = "appsScriptToken"
+        const val SOLO_CATALOG_KEY = "soloCatalogApiKey"
         const val KEY_ALIAS = "parts_picker_apps_script_token"
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

@@ -51,6 +51,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var editingPartId by mutableStateOf<String?>(null)
     var sheetError by mutableStateOf("")
     var backupStatus by mutableStateOf("")
+    var soloCatalogApiKey by mutableStateOf(""); private set
 
     // --- Google Sheets (through the pasted Apps Script) ---
     var scriptUrl by mutableStateOf(""); private set
@@ -94,6 +95,12 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         navTransparency = storage.loadNavTransparency()
         scriptUrl = storage.loadScriptUrl()
         scriptToken = storage.loadScriptToken()
+        soloCatalogApiKey = storage.loadSoloCatalogApiKey()
+    }
+
+    fun saveSoloCatalogApiKey(value: String) {
+        soloCatalogApiKey = value.trim()
+        storage.saveSoloCatalogApiKey(soloCatalogApiKey)
     }
 
     fun setTheme(mode: ThemeMode) {

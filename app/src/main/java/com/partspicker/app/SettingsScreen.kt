@@ -55,6 +55,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +73,10 @@ fun SettingsScreen(
     var rangeOpen by remember { mutableStateOf(false) }
     var backupOpen by remember { mutableStateOf(false) }
     var aiImportOpen by remember { mutableStateOf(false) }
+    var soloCatalogOpen by remember { mutableStateOf(false) }
+    var soloCatalogKeyDraft by remember(vm.soloCatalogApiKey) { mutableStateOf(vm.soloCatalogApiKey) }
+    var soloCatalogKeyVisible by remember { mutableStateOf(false) }
+    var soloCatalogStatus by remember { mutableStateOf("") }
 
     var start by remember { mutableStateOf("") }
     var end by remember { mutableStateOf("") }
@@ -179,6 +184,49 @@ fun SettingsScreen(
                 ) {
                     Text("Model codes", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = c.accent, modifier = Modifier.size(22.dp))
+                }
+            }
+
+            item { SettingsLabel("Part name lookup") }
+            item {
+                CollapsibleCard(
+                    title = "SoloCatalog API key",
+                    open = soloCatalogOpen,
+                    onToggle = { soloCatalogOpen = !soloCatalogOpen }
+                ) {
+                    Text(
+                        "Paste your own SoloCatalog API key. It is encrypted on this device and excluded from backups.",
+                        color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium
+                    )
+                    PillField(
+                        value = soloCatalogKeyDraft,
+                        onValueChange = { soloCatalogKeyDraft = it; soloCatalogStatus = "" },
+                        placeholder = "Paste API key",
+                        modifier = Modifier.fillMaxWidth(),
+                        forceUppercase = false,
+                        visualTransformation = if (soloCatalogKeyVisible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillButton(
+                            if (soloCatalogKeyVisible) "Hide key" else "Show key",
+                            onClick = { soloCatalogKeyVisible = !soloCatalogKeyVisible },
+                            modifier = Modifier.weight(1f),
+                            container = c.surface2, content = c.text
+                        )
+                        PillButton(
+                            "Save key",
+                            onClick = {
+                                vm.saveSoloCatalogApiKey(soloCatalogKeyDraft)
+                                soloCatalogStatus = if (soloCatalogKeyDraft.isBlank()) "Key cleared." else "Key saved on this device."
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    StatusText(soloCatalogStatus, c.success)
+                    Text(
+                        "Security note: SoloCatalog recommends sending secret keys from a backend. Device encryption protects the saved value at rest, but cannot make an app-held key completely secret.",
+                        color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Normal
+                    )
                 }
             }
 
