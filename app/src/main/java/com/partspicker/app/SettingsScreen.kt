@@ -259,7 +259,6 @@ fun SettingsScreen(
 }
 
 @Composable
-@Composable
 private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit) {
     val c = LocalAppColors.current
     val clipboard = LocalClipboardManager.current
@@ -406,7 +405,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     }
 }
 
-private data class AiImportRow(val partNumber: String, val location: String, val partName: String)
+data class AiImportRow(val partNumber: String, val location: String, val partName: String)
 
 private fun parseAiImportText(text: String): List<AiImportRow> {
     return text.lineSequence().mapNotNull { raw ->
