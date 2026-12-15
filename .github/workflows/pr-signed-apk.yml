@@ -1,5 +1,4 @@
 name: Build signed APK for pull requests
-
 on:
   pull_request:
     branches: [main]
@@ -10,10 +9,9 @@ permissions:
 
 jobs:
   build-signed-apk:
-    # Repository secrets are unavailable to fork PRs. Never attempt to sign fork code.
+    # Never expose release secrets to fork-originated pull requests.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    env:
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,36 +29,38 @@ jobs:
       - name: Run unit tests
         run: gradle test
 
-      # The PR workflow has its own run_number (starting at 1), which can be
-      # lower than the installed app. Continue from the latest published release.
+      # Match the app's existing release version scheme and stay above the
+      # latest published version so Android does not reject it as a downgrade.
       - name: Set version above latest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          latest=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/${{ github.repository }}/releases/latest | jq -r '.tag_name')
-          current=${latest##*.}
+          tag=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/latest" | jq -r '.tag_name')
+          current=${tag##*.}
+          [[ "$current" =~ ^[0-9]+$ ]] || { echo "Cannot parse latest release tag: $tag"; exit 1; }
           next=$((current + 1))
           echo "VERSION_CODE=$next" >> "$GITHUB_ENV"
           echo "VERSION_NAME=1.2.$next" >> "$GITHUB_ENV"
 
-      - name: Decode existing release keystore
+      - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          test -n "$KEYSTORE_BASE64" || { echo "KEYSTORE_BASE64 secret is not configured"; exit 1; }
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/partly-release.jks"
+          test -n "$KEYSTORE_BASE64" || { echo "KEYSTORE_BASE64 secret is missing"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/partly.jks"
 
-      - name: Verify existing signing key
+      - name: Check existing signing key
         env:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           test -n "$KS_PASS" && test -n "$KS_ALIAS"
-          keytool -list -keystore "$RUNNER_TEMP/partly-release.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS"
+          keytool -list -keystore "$GITHUB_WORKSPACE/partly.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS"
 
       - name: Build signed release APK
         env:
-          KEYSTORE_PATH: ${{ runner.temp }}/partly-release.jks
+          KEYSTORE_PATH: ${{ github.workspace }}/partly.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
