@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -130,7 +133,7 @@ fun PillButton(
             .defaultMinSize(minWidth = 52.dp)
             .clip(PillShape)
             .background(bg)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) {
@@ -149,7 +152,8 @@ fun IconBtn(
     size: Dp = 40.dp
 ) {
     Box(
-        modifier.size(size).clip(CircleShape).background(background).clickable(onClick = onClick),
+        modifier.size(size.coerceAtLeast(48.dp)).clip(CircleShape).background(background)
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(18.dp))
@@ -214,6 +218,7 @@ fun PillField(
         .background(background)
     if (focusRequester != null) mod = mod.focusRequester(focusRequester)
     if (onFocusChange != null) mod = mod.onFocusChanged { onFocusChange(it.isFocused) }
+    mod = mod.semantics { if (value.isEmpty()) contentDescription = placeholder }
 
     BasicTextField(
         value = value,

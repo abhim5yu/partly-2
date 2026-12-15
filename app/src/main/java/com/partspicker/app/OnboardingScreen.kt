@@ -56,7 +56,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
 
         OnboardingStep("01", "Add a part", "Enter a part number and its location. Keep adding to build your inventory.")
         OnboardingStep("02", "Find it fast", "Search by part number or location, then tap a location to see what’s stored there.")
-        OnboardingStep("03", "Make it yours", "Save location codes, add model names, or connect Google Sheets later in Settings.")
+        OnboardingStep("03", "Make it yours", "Save location codes and model names in Settings. Open Sheets from the home screen whenever you want to connect a spreadsheet.")
 
         Spacer(Modifier.height(30.dp))
         PillButton(
@@ -67,7 +67,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            "You can explore Sheets and settings any time.",
+            "Sheets and Settings are available from the home screen whenever you need them.",
             Modifier.fillMaxWidth().padding(bottom = 8.dp),
             color = c.muted,
             fontSize = 13.sp,
