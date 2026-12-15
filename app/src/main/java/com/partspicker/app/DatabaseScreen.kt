@@ -1,5 +1,8 @@
 package com.partspicker.app
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -25,8 +29,25 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     var query by remember { mutableStateOf("") }
+    var catalogueImportStatus by remember { mutableStateOf("") }
+    val importCatalogueLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            catalogueImportStatus = try {
+                val csv = context.contentResolver.openInputStream(uri)
+                    ?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("Could not read the selected file.")
+                val (added, updated, skipped) = PartCatalog.importCsv(context, csv)
+                "Catalogue imported: $added added, $updated updated, $skipped skipped."
+            } catch (e: Exception) {
+                "Import failed: ${e.message ?: "Could not read CSV."}"
+            }
+        }
+    }
 
     val matches = vm.savedParts
         .filter {
@@ -172,6 +193,28 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     },
                     height = 58.dp,
                     horizontalPadding = 24.dp
+                )
+            }
+            Text(
+                "Import part catalogue CSV",
+                Modifier
+                    .clip(PillShape)
+                    .clickable {
+                        importCatalogueLauncher.launch(
+                            arrayOf("text/*", "application/vnd.ms-excel", "application/csv")
+                        )
+                    }
+                    .padding(vertical = 4.dp),
+                color = c.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (catalogueImportStatus.isNotBlank()) {
+                Text(
+                    catalogueImportStatus,
+                    color = c.muted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
                 )
             }
             Text(
