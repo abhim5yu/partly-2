@@ -55,6 +55,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var backupStatus by mutableStateOf("")
     var soloCatalogApiKey by mutableStateOf(""); private set
     var partNameLookupStatus by mutableStateOf("")
+    var partNameInput by mutableStateOf("")
 
     // --- Google Sheets (through the pasted Apps Script) ---
     var scriptUrl by mutableStateOf(""); private set
@@ -114,6 +115,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val pn = partNumber.trim()
         if (!isPlausiblePartNumber(pn)) return
         val key = partKey(pn)
+        PartCatalog.ensureLoaded(getApplication<Application>())
         val existingName = savedParts.firstOrNull { partKey(it.partNumber) == key }?.name
             ?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(pn)
         if (existingName != null || key in partNameLookups) return
@@ -125,25 +127,26 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         partNameLookups.add(key)
         partNameLookupStatus = "Looking up part name…"
         viewModelScope.launch(Dispatchers.IO) {
-            val result = try {
-                soloCatalogRepository.findPartName(pn, apiKey)
-            } catch (_: Exception) {
-                null
+            val (result, error) = try {
+                soloCatalogRepository.findPartName(pn, apiKey) to null
+            } catch (e: Exception) {
+                null to (e.message ?: "SoloCatalog lookup failed.")
             }
             withContext(Dispatchers.Main) {
                 partNameLookups.remove(key)
                 if (!result.isNullOrBlank()) {
                     val now = System.currentTimeMillis()
-                    savedParts = if (savedParts.any { partKey(it.partNumber) == key }) {
-                        savedParts.map { if (partKey(it.partNumber) == key) it.copy(name = result, editedAt = now) else it }
-                    } else {
-                        savedParts + SavedPart(partNumber = pn, name = result, addedAt = now)
+                    savedParts = savedParts.map {
+                        if (partKey(it.partNumber) == key) it.copy(name = result, editedAt = now) else it
                     }
                     storage.saveSavedParts(savedParts)
-                    PartCatalog.import(getApplication(), listOf(pn to result))
-                    partNameLookupStatus = "Part name found: $result"
+                    PartCatalog.import(getApplication<Application>(), listOf(pn to result))
+                    partNameInput = result
+                    partNameLookupStatus = "Part name found."
+                } else if (error != null) {
+                    partNameLookupStatus = "Lookup unavailable: $error"
                 } else {
-                    partNameLookupStatus = "No catalogue name found. Enter the name manually if needed."
+                    partNameLookupStatus = "No catalogue name found. Enter the name manually."
                 }
             }
         }
