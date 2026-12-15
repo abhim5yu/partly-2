@@ -925,6 +925,70 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         return added to updated
     }
 
+    data class AiImportResult(
+        val partsAdded: Int,
+        val namesUpdated: Int,
+        val locationsAdded: Int,
+        val newLocations: Int
+    )
+
+    /**
+     * Merges AI-imported rows into the canonical part database and location inventory.
+     * Existing location assignments are preserved; a blank name never erases a saved name.
+     */
+    fun importAiParts(rows: List<AiImportRow>): AiImportResult {
+        fun key(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
+        val partList = parts.toMutableList()
+        val savedList = savedParts.toMutableList()
+        val locationList = locations.toMutableList()
+        var partsAdded = 0
+        var namesUpdated = 0
+        var locationsAdded = 0
+        var newLocations = 0
+        rows.forEach { row ->
+            val pn = row.partNumber.trim()
+            if (pn.isBlank()) return@forEach
+            val pnKey = key(pn)
+            val existingSavedIndex = savedList.indexOfFirst { key(it.partNumber) == pnKey }
+            if (existingSavedIndex < 0) {
+                savedList.add(SavedPart(partNumber = pn, name = row.partName.trim()))
+                partsAdded++
+            } else if (row.partName.isNotBlank() && savedList[existingSavedIndex].name != row.partName.trim()) {
+                savedList[existingSavedIndex] = savedList[existingSavedIndex].copy(
+                    name = row.partName.trim(), editedAt = System.currentTimeMillis()
+                )
+                namesUpdated++
+            }
+            val loc = row.location.trim()
+            if (loc.isNotBlank()) {
+                if (locationList.none { it.value.equals(loc, ignoreCase = true) }) {
+                    locationList.add(LocationItem(PartsLogic.makeId(), loc, "Other locations"))
+                    newLocations++
+                }
+                val assignmentExists = partList.any {
+                    key(it.partNumber) == pnKey && it.location.equals(loc, ignoreCase = true)
+                }
+                if (!assignmentExists) {
+                    partList.add(Part(PartsLogic.makeId(), pn, loc))
+                    locationsAdded++
+                }
+            }
+        }
+        if (partsAdded > 0 || namesUpdated > 0) {
+            savedParts = savedList
+            storage.saveSavedParts(savedParts)
+        }
+        if (locationsAdded > 0) {
+            parts = partList
+            storage.saveParts(parts)
+        }
+        if (newLocations > 0) {
+            locations = locationList
+            storage.saveLocations(locations)
+        }
+        return AiImportResult(partsAdded, namesUpdated, locationsAdded, newLocations)
+    }
+
     fun addLocations(codes: List<String>, group: String): Pair<Int, Int> {
         val existing = locations.map { it.value.lowercase() }.toHashSet()
         val fresh = ArrayList<LocationItem>()
