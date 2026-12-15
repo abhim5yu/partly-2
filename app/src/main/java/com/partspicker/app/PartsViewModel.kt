@@ -71,6 +71,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private var updateCheckStarted = false
 
     init {
+        PartCatalog.ensureLoaded(app)
         parts = storage.loadParts() ?: emptyList()
         savedParts = storage.loadSavedParts()
         if (savedParts.isEmpty() && parts.isNotEmpty()) {
@@ -550,7 +551,22 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Canonical part database ----------------
 
-    private fun partKey(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
+    private fun partKey(value: String) = PartNameLookup.normalize(value)
+
+    /** Resolve a known name from the local database/catalogue and fill only blank names. */
+    fun resolvePartName(partNumber: String): String? {
+        val key = partKey(partNumber)
+        if (key.isEmpty()) return null
+        val name = PartNameLookup.findName(partNumber, savedParts, PartCatalog.names) ?: return null
+        val existing = savedParts.firstOrNull { partKey(it.partNumber) == key }
+        if (existing != null && existing.name.isBlank()) {
+            savedParts = savedParts.map { item ->
+                if (partKey(item.partNumber) == key) item.copy(name = name) else item
+            }
+            storage.saveSavedParts(savedParts)
+        }
+        return name
+    }
 
     private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false) {
         val pn = partNumber.trim()
@@ -558,11 +574,13 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val key = partKey(pn)
         val now = System.currentTimeMillis()
         val existing = savedParts.firstOrNull { partKey(it.partNumber) == key }
+        val knownName = PartNameLookup.findName(pn, savedParts, PartCatalog.names).orEmpty()
         savedParts = if (existing == null) {
-            savedParts + SavedPart(pn, rawBarcodeValue = rawBarcodeValue, addedAt = now,
+            savedParts + SavedPart(pn, name = knownName, rawBarcodeValue = rawBarcodeValue, addedAt = now,
                 lastUsedAt = if (markUsed) now else 0L, usageCount = if (markUsed) 1 else 0)
         } else savedParts.map { item ->
             if (partKey(item.partNumber) == key) item.copy(
+                name = item.name.ifBlank { knownName },
                 rawBarcodeValue = rawBarcodeValue.ifBlank { item.rawBarcodeValue },
                 lastUsedAt = if (markUsed) now else item.lastUsedAt,
                 usageCount = if (markUsed) item.usageCount + 1 else item.usageCount
