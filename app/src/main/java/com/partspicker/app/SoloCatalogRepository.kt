@@ -26,23 +26,36 @@ class SoloCatalogRepository {
         val properties = schema.optJSONObject("properties") ?: JSONObject()
         val required = schema.optJSONArray("required") ?: JSONArray()
 
-        for (make in listOf("Kia", "Hyundai")) {
-            val args = buildArguments(properties, required, partNumber, make)
-            val result = session.callTool(selected.getString("name"), args)
-            val name = extractPartName(result, partNumber)
-            if (!name.isNullOrBlank()) return name.trim()
+        val makeKey = properties.keys().asSequence()
+            .firstOrNull { it.matches(Regex("(?i).*(make|brand|manufacturer).*")) }
+        if (makeKey != null) {
+            for (make in listOf("Kia", "Hyundai")) {
+                val args = buildArguments(properties, required, partNumber, make)
+                val result = session.callTool(selected.getString("name"), args)
+                val name = extractPartName(result, partNumber, make)
+                if (!name.isNullOrBlank()) return name.trim()
+            }
+            return null
         }
-        return null
+
+        // Some SoloCatalog deployments expose lookup_part_number without a make argument.
+        // In that case inspect the returned records and explicitly prefer Kia over Hyundai.
+        val result = session.callTool(selected.getString("name"), buildArguments(properties, required, partNumber, ""))
+        return extractPartName(result, partNumber, null)?.trim()
     }
 
     private fun selectTool(tools: JSONArray): JSONObject {
         val candidates = (0 until tools.length()).mapNotNull { tools.optJSONObject(it) }
+        fun hasPartNumber(tool: JSONObject): Boolean {
+            val props = tool.optJSONObject("inputSchema")?.optJSONObject("properties") ?: return false
+            return props.keys().asSequence().any { it.matches(Regex("(?i).*(part.?number|partnumber|^pn$).*")) }
+        }
         fun supportsBrand(tool: JSONObject): Boolean {
             val props = tool.optJSONObject("inputSchema")?.optJSONObject("properties") ?: return false
             return props.keys().asSequence().any { it.matches(Regex("(?i).*(make|brand|manufacturer).*")) }
         }
         return candidates.firstOrNull {
-            it.optString("name") == "lookup_part_number" && supportsBrand(it)
+            it.optString("name") == "lookup_part_number" && hasPartNumber(it)
         } ?: candidates.firstOrNull {
             it.optString("name") == "search_parts" && supportsBrand(it)
         } ?: throw IllegalStateException(
@@ -80,9 +93,9 @@ class SoloCatalogRepository {
         return args
     }
 
-    private fun extractPartName(result: JSONObject, requestedPartNumber: String): String? {
+    private fun extractPartName(result: JSONObject, requestedPartNumber: String, preferredMake: String?): String? {
         val wanted = requestedPartNumber.trim().replace(Regex("\\s+"), "").uppercase()
-        val names = LinkedHashSet<String>()
+        val candidates = ArrayList<Pair<String, String>>()
 
         fun visit(value: Any?) {
             when (value) {
@@ -94,10 +107,13 @@ class SoloCatalogRepository {
                     val name = sequenceOf("part_name", "partName", "part_name_en", "partNameEn")
                         .map { value.optString(it, "") }
                         .firstOrNull { it.isNotBlank() }
-                    if (!name.isNullOrBlank() && (pn.isBlank() || pn == wanted)) names.add(name.trim())
+                    val make = sequenceOf("make", "brand", "manufacturer", "marque")
+                        .map { value.optString(it, "") }
+                        .firstOrNull { it.isNotBlank() }.orEmpty()
+                    if (!name.isNullOrBlank() && (pn.isBlank() || pn == wanted)) candidates.add(make to name.trim())
                     if (pn == wanted) {
                         val pairedName = value.optString("name", "").trim()
-                        if (pairedName.isNotBlank()) names.add(pairedName)
+                        if (pairedName.isNotBlank()) candidates.add(make to pairedName)
                     }
                     val it = value.keys()
                     while (it.hasNext()) visit(value.opt(it.next()))
@@ -114,7 +130,13 @@ class SoloCatalogRepository {
         visit(result.opt("structuredContent"))
         visit(result.opt("content"))
         visit(result)
-        return names.firstOrNull()
+        val kia = candidates.firstOrNull { it.first.equals("Kia", ignoreCase = true) }?.second
+        val hyundai = candidates.firstOrNull { it.first.equals("Hyundai", ignoreCase = true) }?.second
+        return when {
+            preferredMake.equals("Kia", ignoreCase = true) -> kia ?: candidates.firstOrNull { it.first.equals("Kia", true) }?.second
+            preferredMake.equals("Hyundai", ignoreCase = true) -> hyundai
+            else -> kia ?: hyundai
+        }
     }
 
     private inner class McpSession(private val apiKey: String) {
