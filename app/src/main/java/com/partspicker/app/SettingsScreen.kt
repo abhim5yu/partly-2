@@ -424,6 +424,7 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
     }.toList()
 }
 
+@Composable
 private fun SettingsLabel(text: String, first: Boolean = false) {
     SectionLabel(text, Modifier.padding(start = 22.dp, end = 22.dp, top = if (first) 8.dp else 28.dp, bottom = 10.dp))
 }
