@@ -32,6 +32,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -268,31 +271,10 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     var showPreview by remember { mutableStateOf(false) }
     val rows = remember(importText) { parseAiImportText(importText) }
     val validRows = rows.filter { it.partNumber.isNotBlank() }
-    val invalidCount = rows.size - validRows.size
-    val previewCounts = remember(validRows, vm.parts, vm.savedParts, vm.locations) {
-        val knownParts = vm.savedParts.map { it.partNumber.trim().uppercase().replace(Regex("\\s+"), "") }.toSet()
-        val knownAssignments = vm.parts.map { it.partNumber.trim().uppercase().replace(Regex("\\s+"), "") + "|" + it.location.trim().lowercase() }.toSet()
-        val knownLocations = vm.locations.map { it.value.trim().lowercase() }.toSet()
-        val uniqueParts = validRows.distinctBy { it.partNumber.trim().uppercase().replace(Regex("\\s+"), "") }
-        val uniqueAssignments = validRows.filter { it.location.isNotBlank() }.distinctBy {
-            it.partNumber.trim().uppercase().replace(Regex("\\s+"), "") + "|" + it.location.trim().lowercase()
-        }
-        val newParts = uniqueParts.count { it.partNumber.trim().uppercase().replace(Regex("\\s+"), "") !in knownParts }
-        val newAssignments = uniqueAssignments.count {
-            it.partNumber.trim().uppercase().replace(Regex("\\s+"), "") + "|" + it.location.trim().lowercase() !in knownAssignments
-        }
-        val newLocations = uniqueAssignments.map { it.location.trim().lowercase() }.distinct().count { it !in knownLocations }
-        Triple(newParts, newAssignments, newLocations)
-    }
-    Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RadiusXl)
-            .background(c.surface).lift(RadiusXl)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RadiusXl).background(c.surface).lift(RadiusXl)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("AI Import", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Paste part numbers, locations and names", color = c.muted, fontSize = 12.sp)
@@ -302,125 +284,127 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
             }
         }
         if (open) {
-            Column(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "PART_NUMBER | LOCATION | PART_NAME",
-                    color = c.muted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
-                Text(
-                    "If you have an image, copy this prompt and paste it with the image, then paste the result in this box.",
-                    color = c.muted, fontSize = 12.sp, lineHeight = 17.sp
-                )
-                PillButton(
-                    "Copy AI prompt",
-                    onClick = {
-                        clipboard.setText(AnnotatedString(AI_IMPORT_PROMPT))
-                        status = "Prompt copied. Paste it with your image into an AI tool."
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    container = c.surface2,
-                    content = c.text
-                )
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("PART NUMBER | LOCATION | PART NAME", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                Text("Copy the prompt, use it with your image in an AI tool, then paste the extracted rows here.", color = c.muted, fontSize = 12.sp, lineHeight = 17.sp)
+                PillButton("Copy AI prompt", onClick = {
+                    clipboard.setText(AnnotatedString(AI_IMPORT_PROMPT))
+                    status = "Prompt copied. Paste it with your image into an AI tool."
+                }, modifier = Modifier.fillMaxWidth(), container = c.surface2, content = c.text)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton(
-                        "Paste",
-                        onClick = {
-                            val pasted = clipboard.getText()?.text.orEmpty()
-                            if (pasted.isNotBlank()) {
-                                importText = pasted
-                                status = ""
-                                showPreview = false
-                            } else status = "Clipboard is empty."
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    PillButton(
-                        "Clear",
-                        onClick = { importText = ""; status = ""; showPreview = false },
-                        modifier = Modifier.weight(1f),
-                        container = c.surface2,
-                        content = c.text
-                    )
+                    PillButton("Paste", onClick = {
+                        val pasted = clipboard.getText()?.text.orEmpty()
+                        if (pasted.isNotBlank()) { importText = pasted; status = ""; showPreview = false } else status = "Clipboard is empty."
+                    }, modifier = Modifier.weight(1f))
+                    PillButton("Clear", onClick = { importText = ""; status = ""; showPreview = false },
+                        modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
                 }
                 val horizontal = rememberScrollState()
                 val vertical = rememberScrollState()
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 220.dp)
-                        .clip(Radius).background(c.surface2).padding(12.dp)
-                        .verticalScroll(vertical)
-                ) {
-                    BasicTextField(
-                        value = importText,
-                        onValueChange = { importText = it; status = ""; showPreview = false },
+                Box(Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 220.dp).clip(Radius).background(c.surface2).padding(12.dp).verticalScroll(vertical)) {
+                    BasicTextField(value = importText, onValueChange = { importText = it; status = ""; showPreview = false },
                         modifier = Modifier.fillMaxWidth().horizontalScroll(horizontal),
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            color = c.text, fontSize = 13.sp, lineHeight = 19.sp,
-                            fontFamily = FontFamily.Monospace
-                        ),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
-                        decorationBox = { inner ->
-                            Box {
-                                if (importText.isEmpty()) Text(
-                                    "Paste AI-generated import text here…",
-                                    color = c.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace
-                                )
-                                inner()
-                            }
-                        }
-                    )
+                        decorationBox = { inner -> Box {
+                            if (importText.isEmpty()) Text("Paste AI-generated import text here…", color = c.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                            inner()
+                        } })
                 }
-                Text(
-                    "${validRows.size} valid rows • ${rows.size} detected • ${invalidCount} invalid",
-                    color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium
-                )
-                if (showPreview && validRows.isNotEmpty()) {
-                    Column(Modifier.fillMaxWidth().clip(Radius).background(c.surface2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("IMPORT PREVIEW", color = c.text, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("${previewCounts.first} new part numbers", color = c.muted, fontSize = 13.sp)
-                        Text("${previewCounts.second} new location assignments", color = c.muted, fontSize = 13.sp)
-                        Text("${previewCounts.third} new locations", color = c.muted, fontSize = 13.sp)
-                        if (invalidCount > 0) Text("$invalidCount invalid rows will be skipped.", color = c.error, fontSize = 12.sp)
-                        validRows.take(5).forEach { row ->
-                            Text("${row.partNumber}  |  ${row.location.ifBlank { "(no location)" }}  |  ${row.partName.ifBlank { "(keep existing name)" }}",
-                                color = c.text, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text("\${validRows.size} valid rows • \${rows.size} detected • \${rows.size - validRows.size} invalid", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                PillButton("Review import", onClick = { showPreview = validRows.isNotEmpty(); status = if (validRows.isEmpty()) "No valid import rows found." else "" },
+                    modifier = Modifier.fillMaxWidth(), enabled = validRows.isNotEmpty())
+                if (status.isNotBlank()) Text(status, color = c.success, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+
+    if (showPreview) {
+        var editedRows by remember(validRows) { mutableStateOf(validRows.toList()) }
+        var selected by remember(validRows) { mutableStateOf(validRows.indices.toSet()) }
+        val locationContents = remember(vm.parts) { vm.parts.groupBy { it.location.trim().lowercase() } }
+        val horizontal = rememberScrollState()
+        Dialog(onDismissRequest = { showPreview = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Review import", color = c.text, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("\${selected.size} of \${editedRows.size} selected", color = c.muted, fontSize = 13.sp)
                         }
-                        if (validRows.size > 5) Text("…and ${validRows.size - 5} more", color = c.muted, fontSize = 11.sp)
+                        PillButton("Close", onClick = { showPreview = false }, container = c.surface2, content = c.text, height = 40.dp)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(horizontal).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("PART NUMBER", Modifier.width(174.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("LOCATION", Modifier.width(142.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("PART NAME", Modifier.width(150.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("SELECT", Modifier.width(66.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    HorizontalDivider(color = c.line)
+                    LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+                        itemsIndexed(editedRows) { index, row ->
+                            val occupants = row.location.trim().takeIf { it.isNotBlank() }?.let { locationContents[it.lowercase()].orEmpty() }
+                                .orEmpty().map { it.partNumber }.distinct().filterNot { it.equals(row.partNumber, ignoreCase = true) }
+                            Row(Modifier.fillMaxWidth().horizontalScroll(horizontal).padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.width(174.dp).padding(horizontal = 8.dp)) {
+                                    BasicTextField(value = row.partNumber, onValueChange = { value ->
+                                        editedRows = editedRows.toMutableList().also { it[index] = row.copy(partNumber = value) }
+                                    }, modifier = Modifier.fillMaxWidth(),
+                                        textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
+                                    if (occupants.isNotEmpty()) Text(occupants.joinToString(", "), color = c.muted, fontSize = 10.sp, lineHeight = 13.sp)
+                                }
+                                BasicTextField(value = row.location, onValueChange = { value ->
+                                    editedRows = editedRows.toMutableList().also { it[index] = row.copy(location = value) }
+                                }, modifier = Modifier.width(142.dp).padding(horizontal = 8.dp),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
+                                BasicTextField(value = row.partName, onValueChange = { value ->
+                                    editedRows = editedRows.toMutableList().also { it[index] = row.copy(partName = value) }
+                                }, modifier = Modifier.width(150.dp).padding(horizontal = 8.dp),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 12.sp),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
+                                Checkbox(checked = index in selected, onCheckedChange = { checked ->
+                                    selected = if (checked) selected + index else selected - index
+                                }, modifier = Modifier.width(66.dp).padding(horizontal = 8.dp))
+                            }
+                            HorizontalDivider(color = c.line)
+                        }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton(
-                        "Preview",
-                        onClick = { showPreview = validRows.isNotEmpty(); status = if (validRows.isEmpty()) "No valid import rows found." else "" },
-                        modifier = Modifier.weight(1f),
-                        container = c.surface2,
-                        content = c.text,
-                        enabled = validRows.isNotEmpty()
-                    )
-                    PillButton(
-                        "Confirm import",
-                        onClick = {
-                            val result = vm.importAiParts(validRows)
-                            status = "${result.partsAdded} parts added, ${result.namesUpdated} names updated, ${result.locationsAdded} location assignments added, ${result.newLocations} locations created."
-                            importText = ""
-                            showPreview = false
-                        },
-                        modifier = Modifier.weight(1f),
-                        enabled = showPreview && validRows.isNotEmpty()
-                    )
+                Row(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillButton("Cancel", onClick = { showPreview = false }, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
+                    PillButton("Import \${selected.size}", onClick = {
+                        val chosenRows = editedRows.filterIndexed { index, _ -> index in selected }
+                        val result = vm.importAiParts(chosenRows)
+                        status = "\${result.partsAdded} parts added, \${result.namesUpdated} names updated, \${result.locationsAdded} location assignments added, \${result.newLocations} locations created."
+                        importText = ""; showPreview = false
+                    }, modifier = Modifier.weight(1f),
+                        enabled = selected.isNotEmpty() && editedRows.filterIndexed { index, row -> index in selected }.all { it.partNumber.isNotBlank() })
                 }
-                if (status.isNotBlank()) Text(status, color = c.success, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-private const val AI_IMPORT_PROMPT = "Look at this image and extract every part in this exact order: PART NUMBER | LOCATION | PART NAME. Return one part per line. Preserve exact text. If any value is missing, leave it blank. If text or handwriting is unclear, mark it UNCERTAIN. Never guess. Return only the extracted rows."
+private const val AI_IMPORT_PROMPT = """Extract every part from the image.
+
+Format:
+PART NUMBER | LOCATION | PART NAME
+
+- Preserve exact part numbers. Never guess missing characters.
+- A handwritten location may apply to multiple nearby parts. Assign it to all clearly associated parts.
+- Use a blank location when none is identifiable.
+- Preserve exact location codes.
+- Leave missing part names blank.
+- Mark unclear values UNCERTAIN.
+- Do not omit any records.
+- One part per line.
+- Return only the extracted rows."""
 
 data class AiImportRow(val partNumber: String, val location: String, val partName: String)
 
