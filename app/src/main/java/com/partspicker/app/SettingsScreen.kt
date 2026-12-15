@@ -322,7 +322,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
 
     if (showPreview) {
         var editedRows by remember(validRows) { mutableStateOf(validRows.toList()) }
-        var selected by remember(validRows) { mutableStateOf(validRows.indices.toSet()) }
+        var selected by remember(validRows) { mutableStateOf(emptySet<Int>()) }
         val locationContents = remember(vm.parts) { vm.parts.groupBy { it.location.trim().lowercase() } }
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
