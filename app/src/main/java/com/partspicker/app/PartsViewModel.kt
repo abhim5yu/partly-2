@@ -22,6 +22,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private val storage = Storage(app)
     private val sheetsRepository = SheetsRepository()
     private val updateRepository = UpdateRepository()
+    private val soloCatalogRepository = SoloCatalogRepository()
+    private val partNameLookups = mutableSetOf<String>()
 
     var parts by mutableStateOf<List<Part>>(emptyList()); private set
     var savedParts by mutableStateOf<List<SavedPart>>(emptyList()); private set
@@ -52,6 +54,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var sheetError by mutableStateOf("")
     var backupStatus by mutableStateOf("")
     var soloCatalogApiKey by mutableStateOf(""); private set
+    var partNameLookupStatus by mutableStateOf("")
 
     // --- Google Sheets (through the pasted Apps Script) ---
     var scriptUrl by mutableStateOf(""); private set
@@ -101,6 +104,49 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     fun saveSoloCatalogApiKey(value: String) {
         soloCatalogApiKey = value.trim()
         storage.saveSoloCatalogApiKey(soloCatalogApiKey)
+    }
+
+    /**
+     * Resolves a part number against SoloCatalog without coupling the result to model codes.
+     * Only the part number and returned name are cached locally.
+     */
+    fun lookupPartName(partNumber: String = partNumberInput) {
+        val pn = partNumber.trim()
+        if (!isPlausiblePartNumber(pn)) return
+        val key = partKey(pn)
+        val existingName = savedParts.firstOrNull { partKey(it.partNumber) == key }?.name
+            ?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(pn)
+        if (existingName != null || key in partNameLookups) return
+        val apiKey = soloCatalogApiKey
+        if (apiKey.isBlank()) {
+            partNameLookupStatus = "Add your SoloCatalog API key in Settings to look up part names."
+            return
+        }
+        partNameLookups.add(key)
+        partNameLookupStatus = "Looking up part name…"
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = try {
+                soloCatalogRepository.findPartName(pn, apiKey)
+            } catch (_: Exception) {
+                null
+            }
+            withContext(Dispatchers.Main) {
+                partNameLookups.remove(key)
+                if (!result.isNullOrBlank()) {
+                    val now = System.currentTimeMillis()
+                    savedParts = if (savedParts.any { partKey(it.partNumber) == key }) {
+                        savedParts.map { if (partKey(it.partNumber) == key) it.copy(name = result, editedAt = now) else it }
+                    } else {
+                        savedParts + SavedPart(partNumber = pn, name = result, addedAt = now)
+                    }
+                    storage.saveSavedParts(savedParts)
+                    PartCatalog.import(getApplication(), listOf(pn to result))
+                    partNameLookupStatus = "Part name found: $result"
+                } else {
+                    partNameLookupStatus = "No catalogue name found. Enter the name manually if needed."
+                }
+            }
+        }
     }
 
     fun setTheme(mode: ThemeMode) {
@@ -700,6 +746,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         formError = ""
+        lookupPartName(pn)
 
         val elsewhere = parts
             .filter { it.partNumber.equals(pn, true) && !it.location.equals(loc, true) }
