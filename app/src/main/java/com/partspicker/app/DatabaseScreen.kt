@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
+    val uriHandler = LocalUriHandler.current
     var query by remember { mutableStateOf("") }
 
     val matches = vm.savedParts
@@ -172,6 +174,16 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     horizontalPadding = 24.dp
                 )
             }
+            Text(
+                "Open free Kia catalogue (manual VIN lookup)",
+                Modifier
+                    .clip(PillShape)
+                    .clickable { uriHandler.openUri("https://solocatalog.com/kia-epc") }
+                    .padding(vertical = 4.dp),
+                color = c.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
         // Only this bottom-sheet area scrolls; the entry form stays visible.
@@ -296,7 +308,10 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     )
                                     PillField(
                                         value = pn,
-                                        onValueChange = { pn = it },
+                                        onValueChange = { value ->
+                                            pn = value
+                                            if (name.isBlank()) vm.resolvePartName(value)?.let { name = it }
+                                        },
                                         placeholder = "Part number",
                                         modifier = Modifier.fillMaxWidth(),
                                         height = 58.dp,
