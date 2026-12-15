@@ -143,10 +143,17 @@ fun FullSheetScreen(vm: PartsViewModel, sheet: SheetLink, onClose: () -> Unit) {
                 val ok = withContext(Dispatchers.IO) {
                     try {
                         val bmp = renderSheetImage(sheet.name, header, rowsToDraw, colCount)
-                        context.contentResolver.openOutputStream(uri)?.use {
-                            bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        try {
+                            val output = context.contentResolver.openOutputStream(uri)
+                                ?: throw IllegalStateException("Could not open the selected file.")
+                            output.use {
+                                if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) {
+                                    throw IllegalStateException("PNG encoding failed.")
+                                }
+                            }
+                        } finally {
+                            bmp.recycle()
                         }
-                        bmp.recycle()
                         true
                     } catch (_: Exception) {
                         false
