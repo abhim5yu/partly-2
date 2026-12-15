@@ -614,8 +614,10 @@ private fun GroupHeader(name: String, count: Int, open: Boolean, onToggle: () ->
 }
 
 @Composable
+@Composable
 private fun LocationRow(loc: LocationItem, last: Boolean, onDelete: () -> Unit) {
     val c = LocalAppColors.current
+    var confirmDelete by remember(loc.id) { mutableStateOf(false) }
     val shape: Shape = if (last) RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp) else RoundedCornerShape(0.dp)
     Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = if (last) 8.dp else 0.dp)) {
         Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).padding(horizontal = 8.dp)) {
@@ -626,12 +628,24 @@ private fun LocationRow(loc: LocationItem, last: Boolean, onDelete: () -> Unit) 
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(loc.value, Modifier.weight(1f), color = c.text, fontWeight = FontWeight.SemiBold)
-                IconBtn(Icons.Filled.Close, "Delete location", onDelete, tint = c.error)
+                IconBtn(Icons.Filled.Close, "Delete location", { confirmDelete = true }, tint = c.error)
             }
         }
     }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Remove " + loc.value + "?") },
+            text = { Text("This removes the saved location from your location list. Parts already assigned to this location are not deleted.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+            }
+        )
+    }
 }
-
 @Composable
 private fun ModelCodesSheet(vm: PartsViewModel, onDismiss: () -> Unit) {
     val c = LocalAppColors.current
