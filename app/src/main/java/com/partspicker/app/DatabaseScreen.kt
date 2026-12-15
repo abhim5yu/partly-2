@@ -42,6 +42,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     ?.bufferedReader()?.use { it.readText() }
                     ?: throw IllegalStateException("Could not read the selected file.")
                 val (added, updated, skipped) = PartCatalog.importCsv(context, csv)
+                vm.savedParts.forEach { vm.resolvePartName(it.partNumber) }
                 "Catalogue imported: $added added, $updated updated, $skipped skipped."
             } catch (e: Exception) {
                 "Import failed: ${e.message ?: "Could not read CSV."}"
