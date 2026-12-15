@@ -158,6 +158,7 @@ class SoloCatalogRepository {
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json, text/event-stream")
                 sessionId?.let { setRequestProperty("Mcp-Session-Id", it) }
+                setRequestProperty("MCP-Protocol-Version", "2025-03-26")
             }
             try {
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
