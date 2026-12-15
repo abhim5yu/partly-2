@@ -76,3 +76,29 @@ class UpdateVersionComparisonTest {
         assertFalse(isNewerVersion("latest", "1.2.129"))
     }
 }
+
+
+class PartNameLookupTest {
+    @Test
+    fun findsSavedNameIgnoringPartNumberCaseAndSpaces() {
+        val saved = listOf(SavedPart(partNumber = "KIA 123-ABC", name = "Front bumper"))
+        assertEquals("Front bumper", PartNameLookup.findName("kia 123-abc", saved, emptyMap()))
+    }
+
+    @Test
+    fun usesLocalCatalogueWhenSavedNameIsBlank() {
+        val saved = listOf(SavedPart(partNumber = "KIA123", name = ""))
+        assertEquals("Oil filter", PartNameLookup.findName("kia 123", saved, mapOf("KIA123" to "Oil filter")))
+    }
+
+    @Test
+    fun prefersExistingSavedNameOverCatalogueName() {
+        val saved = listOf(SavedPart(partNumber = "KIA123", name = "Manual name"))
+        assertEquals("Manual name", PartNameLookup.findName("KIA123", saved, mapOf("KIA123" to "Catalogue name")))
+    }
+
+    @Test
+    fun returnsNullWhenNoLocalMatchExists() {
+        assertEquals(null, PartNameLookup.findName("UNKNOWN", emptyList(), emptyMap()))
+    }
+}
