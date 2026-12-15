@@ -533,6 +533,10 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                 PillField(
                     value = vm.partNumberInput,
                     onValueChange = { value ->
+                        if (value.trim() != vm.partNumberInput.trim()) {
+                            vm.partNameInput = ""
+                            vm.partNameLookupStatus = ""
+                        }
                         vm.partNumberInput = value
                         pnDismissed = false
                         val typedPartNumber = value.trim()
