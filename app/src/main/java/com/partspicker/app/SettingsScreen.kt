@@ -397,14 +397,18 @@ private const val AI_IMPORT_PROMPT = """Extract every part from the image.
 Format:
 PART NUMBER | LOCATION | PART NAME
 
-- Preserve exact part numbers. Never guess missing characters.
+- Put only the exact part number in the PART NUMBER field.
+- Put only the exact location code in the LOCATION field.
+- Do not add words, labels, notes, explanations, confidence markers, brackets, or "(UNCERTAIN)" to the part number or location.
+- Never combine the part number with the part name or any other text.
+- Preserve exact part numbers. Never guess or complete missing characters.
 - A handwritten location may apply to multiple nearby parts. Assign it to all clearly associated parts.
-- Use a blank location when none is identifiable.
-- Preserve exact location codes.
+- Use a blank location when none is identifiable or cannot be read confidently.
+- Preserve exact location codes; do not add or alter characters.
 - Leave missing part names blank.
-- Mark unclear values UNCERTAIN.
+- If a part number cannot be read confidently, leave the PART NUMBER field blank rather than adding an uncertainty marker.
 - Do not omit any records.
-- One part per line.
+- One part per line, with exactly two pipe separators.
 - Return only the extracted rows."""
 
 data class AiImportRow(val partNumber: String, val location: String, val partName: String)
