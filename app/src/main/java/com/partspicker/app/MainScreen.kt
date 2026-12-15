@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -133,6 +136,8 @@ fun MainScreen(
         PartsLogic.findDuplicates(vm.parts, vm.ignoredDups).size
     }
     val partFocus = remember { FocusRequester() }
+    // One shared horizontal offset keeps every table row aligned with its header.
+    val tableScrollState = rememberScrollState()
     LaunchedEffect(vm.focusPartTick) {
         if (vm.focusPartTick > 0) {
             try { partFocus.requestFocus() } catch (_: Exception) { }
@@ -262,7 +267,7 @@ fun MainScreen(
                 )
             }
 
-            item(key = "thead") { TableHeader() }
+            item(key = "thead") { TableHeader(tableScrollState) }
 
             if (sections.isEmpty()) {
                 item(key = "empty") {
@@ -290,6 +295,7 @@ fun MainScreen(
                         savedParts = vm.savedParts,
                         showBadge = grouped,
                         showDivider = index != sectionRows.lastIndex,
+                        tableScrollState = tableScrollState,
                         onClick = { vm.openLocSheet(r.location) }
                     )
                 }
@@ -709,18 +715,19 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private const val W_PART = 1.05f
-private const val W_LOC = 0.95f
-private const val W_NAME = 1.35f
-private const val W_MODEL = 0.8f
+private const val TABLE_MIN_WIDTH = 600
+private const val W_PART = 1.55f
+private const val W_LOC = 0.85f
+private const val W_NAME = 1.15f
+private const val W_MODEL = 0.65f
 
 @Composable
-private fun TableHeader() {
+private fun TableHeader(scrollState: ScrollState) {
     val c = LocalAppColors.current
-    Box(Modifier.padding(horizontal = 16.dp)) {
+    Box(Modifier.padding(horizontal = 16.dp).horizontalScroll(scrollState)) {
         Column(
             Modifier
-                .fillMaxWidth()
+                .width(TABLE_MIN_WIDTH.dp)
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(c.surface)
         ) {
@@ -736,56 +743,74 @@ private fun TableHeader() {
 }
 
 @Composable
-private fun PartRow(row: ListRow, model: String, savedParts: List<SavedPart>, showBadge: Boolean, showDivider: Boolean, onClick: () -> Unit) {
+private fun PartRow(
+    row: ListRow,
+    model: String,
+    savedParts: List<SavedPart>,
+    showBadge: Boolean,
+    showDivider: Boolean,
+    tableScrollState: ScrollState,
+    onClick: () -> Unit
+) {
     val c = LocalAppColors.current
-    Box(Modifier.padding(horizontal = 16.dp)) {
-        Column(Modifier.fillMaxWidth().background(c.surface).clickable(onClick = onClick)) {
+    Box(Modifier.padding(horizontal = 16.dp).horizontalScroll(tableScrollState)) {
+        Column(
+            Modifier
+                .width(TABLE_MIN_WIDTH.dp)
+                .background(c.surface)
+                .clickable(onClick = onClick)
+        ) {
             Row(
-                Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(W_PART)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (row.isEmpty) {
-                            Text(
-                                "Empty",
-                                color = c.muted,
-                                fontStyle = FontStyle.Italic,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp
-                            )
-                        } else {
-                            PartNumberText(
-                                row.partNumber,
-                                Modifier.weight(1f, fill = false),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                            if (row.variant.isNotEmpty()) {
-                                Text(
-                                    row.variant,
-                                    Modifier
-                                        .padding(start = 8.dp)
-                                        .clip(PillShape)
-                                        .background(c.surface2)
-                                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                                    color = c.muted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            if (showBadge && row.extra > 0) {
-                                Text(
-                                    "+${row.extra}",
-                                    Modifier
-                                        .padding(start = 8.dp)
-                                        .clip(PillShape)
-                                        .background(c.surface2)
-                                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                                    color = c.accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                Column(
+                    Modifier.weight(W_PART),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (row.isEmpty) {
+                        Text(
+                            "Empty",
+                            color = c.muted,
+                            fontStyle = FontStyle.Italic,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp
+                        )
+                    } else {
+                        // Give the identifier its own full-width line; variant and duplicate
+                        // badges must never steal width from or truncate the part number.
+                        PartNumberText(
+                            row.partNumber,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Clip
+                        )
+                        if (row.variant.isNotEmpty() || (showBadge && row.extra > 0)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (row.variant.isNotEmpty()) {
+                                    Text(
+                                        row.variant,
+                                        Modifier.clip(PillShape).background(c.surface2)
+                                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                                        color = c.muted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                if (showBadge && row.extra > 0) {
+                                    Text(
+                                        "+${row.extra}",
+                                        Modifier.clip(PillShape).background(c.surface2)
+                                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                                        color = c.accent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -816,7 +841,9 @@ private fun PartRow(row: ListRow, model: String, savedParts: List<SavedPart>, sh
                     color = c.muted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp
+                    letterSpacing = 0.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (showDivider) HorizontalDivider(color = c.line)
