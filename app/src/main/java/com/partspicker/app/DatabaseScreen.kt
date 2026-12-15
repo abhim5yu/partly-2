@@ -20,10 +20,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
 
     val matches = vm.savedParts
@@ -166,7 +169,12 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 PillButton(
                     text = "Add",
                     onClick = {
-                        if (vm.addDatabasePart(vm.databasePartInput)) vm.databasePartInput = ""
+                        if (vm.addDatabasePart(vm.databasePartInput)) {
+                            vm.databasePartInput = ""
+                            Toast.makeText(context, vm.scanReviewMessage, Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, vm.scanReviewMessage, Toast.LENGTH_SHORT).show()
+                        }
                     },
                     height = 58.dp,
                     horizontalPadding = 24.dp
@@ -242,6 +250,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     var location by remember(part.partNumber, locationValues) {
                         mutableStateOf(locationValues.joinToString(" · "))
                     }
+                    var editError by remember(part.partNumber) { mutableStateOf("") }
 
                     Column(
                         Modifier
@@ -347,6 +356,9 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     )
                                 }
 
+                                if (editError.isNotBlank()) {
+                                    Text(editError, color = c.error, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -355,25 +367,25 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     PillButton(
                                         text = "Save",
                                         onClick = {
-                                            if (vm.updateDatabasePart(part.partNumber, pn, name)) {
-                                                val newLocations = location.split(" · ").map { it.trim() }
-                                                if (newLocations.size == locationValues.size &&
-                                                    newLocations.none { it.isEmpty() }
-                                                ) {
-                                                    partRows.forEach { row ->
-                                                        val oldLocationIndex = locationValues.indexOfFirst {
-                                                            it.equals(row.location, true)
-                                                        }
-                                                        if (oldLocationIndex >= 0) {
-                                                            vm.updatePart(
-                                                                row.id,
-                                                                pn,
-                                                                newLocations[oldLocationIndex],
-                                                                row.variant
-                                                            )
-                                                        }
+                                            val newLocations = if (location.isBlank()) emptyList()
+                                                else location.split(" · ").map { it.trim() }
+                                            if (newLocations.size != locationValues.size || newLocations.any { it.isBlank() }) {
+                                                editError = "Keep the same number of locations, separated by ·. Edit each location in place."
+                                            } else if (newLocations.distinctBy { it.lowercase() }.size != newLocations.size) {
+                                                editError = "Each location must be unique."
+                                            } else if (!vm.updateDatabasePart(part.partNumber, pn, name)) {
+                                                editError = "Could not save. Check the part number is valid and not already in use."
+                                            } else {
+                                                partRows.forEach { row ->
+                                                    val oldLocationIndex = locationValues.indexOfFirst {
+                                                        it.equals(row.location, true)
+                                                    }
+                                                    if (oldLocationIndex >= 0) {
+                                                        vm.updatePart(row.id, pn, newLocations[oldLocationIndex], row.variant)
                                                     }
                                                 }
+                                                editError = ""
+                                                Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
                                                 expanded = false
                                             }
                                         },
@@ -386,8 +398,13 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         Modifier
                                             .clip(PillShape)
                                             .clickable {
-                                                vm.deleteDatabasePart(part.partNumber)
-                                                expanded = false
+                                                if (vm.parts.any { it.partNumber.equals(part.partNumber, true) }) {
+                                                    editError = "This part is assigned to a location. Remove its inventory assignments before deleting it."
+                                                } else {
+                                                    vm.deleteDatabasePart(part.partNumber)
+                                                    Toast.makeText(context, "Part deleted.", Toast.LENGTH_SHORT).show()
+                                                    expanded = false
+                                                }
                                             }
                                             .padding(horizontal = 8.dp, vertical = 12.dp),
                                         color = c.accent.copy(alpha = 0.72f),

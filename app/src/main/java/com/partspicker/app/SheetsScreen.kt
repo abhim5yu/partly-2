@@ -100,20 +100,20 @@ private fun SheetListScreen(
                     color = c.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp
                 )
             }
-            // Status dot: green = connected, red = needs attention. Tap to open the connection settings.
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
+            Row(
+                Modifier.clip(Radius)
                     .background(if (showConn) c.surface2 else Color.Transparent)
-                    .clickable { showConn = !showConn },
-                contentAlignment = Alignment.Center
+                    .clickable { showConn = !showConn }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(if (problem) c.error else c.success)
+                Box(Modifier.size(10.dp).clip(CircleShape).background(if (problem) c.error else c.success))
+                Text(
+                    if (problem) "Connect" else "Connected",
+                    color = if (problem) c.error else c.success,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -137,7 +137,17 @@ private fun SheetListScreen(
                             Modifier.fillMaxWidth().clip(Radius).background(c.surface).padding(vertical = 40.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("No sheets added yet.", color = c.muted, fontWeight = FontWeight.Medium)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("No sheets added yet.", color = c.text, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Connect your Apps Script endpoint, then add a sheet URL to get started.",
+                                    color = c.muted,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     }
                 }
