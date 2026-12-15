@@ -312,7 +312,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                             inner()
                         } })
                 }
-                Text("\${validRows.size} valid rows • \${rows.size} detected • \${rows.size - validRows.size} invalid", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("${validRows.size} valid rows • ${rows.size} detected • ${rows.size - validRows.size} invalid", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 PillButton("Review import", onClick = { showPreview = validRows.isNotEmpty(); status = if (validRows.isEmpty()) "No valid import rows found." else "" },
                     modifier = Modifier.fillMaxWidth(), enabled = validRows.isNotEmpty())
                 if (status.isNotBlank()) Text(status, color = c.success, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -333,7 +333,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("Review import", color = c.text, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("\${selected.size} of \${editedRows.size} selected", color = c.muted, fontSize = 13.sp)
+                            Text("${selected.size} of ${editedRows.size} selected", color = c.muted, fontSize = 13.sp)
                         }
                         PillButton("Close", onClick = { showPreview = false }, container = c.surface2, content = c.text, height = 40.dp)
                     }
@@ -379,10 +379,10 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                 Row(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton("Cancel", onClick = { showPreview = false }, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
-                    PillButton("Import \${selected.size}", onClick = {
+                    PillButton("Import ${selected.size}", onClick = {
                         val chosenRows = editedRows.filterIndexed { index, _ -> index in selected }
                         val result = vm.importAiParts(chosenRows)
-                        status = "\${result.partsAdded} parts added, \${result.namesUpdated} names updated, \${result.locationsAdded} location assignments added, \${result.newLocations} locations created."
+                        status = "${result.partsAdded} parts added, ${result.namesUpdated} names updated, ${result.locationsAdded} location assignments added, ${result.newLocations} locations created."
                         importText = ""; showPreview = false
                     }, modifier = Modifier.weight(1f),
                         enabled = selected.isNotEmpty() && editedRows.filterIndexed { index, row -> index in selected }.all { it.partNumber.isNotBlank() })
