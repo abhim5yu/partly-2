@@ -558,6 +558,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                     fontWeight = FontWeight.Bold,
                     imeAction = if (vm.locationInput.isNotBlank()) ImeAction.Done else ImeAction.Next,
                     onImeAction = {
+                        vm.lookupPartName()
                         if (vm.locationInput.isNotBlank()) vm.addPart() else locFocus.requestFocus()
                     },
                     focusRequester = partFocus,
@@ -565,6 +566,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                 )
                 PillButton("Add part", onClick = { vm.addPart() })
             }
+            StatusText(vm.partNameLookupStatus, c.muted, weight = FontWeight.Normal)
 
             if (showPnSuggestions) {
                 Column(
