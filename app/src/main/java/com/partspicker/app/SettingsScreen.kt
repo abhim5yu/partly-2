@@ -614,7 +614,6 @@ private fun GroupHeader(name: String, count: Int, open: Boolean, onToggle: () ->
 }
 
 @Composable
-@Composable
 private fun LocationRow(loc: LocationItem, last: Boolean, onDelete: () -> Unit) {
     val c = LocalAppColors.current
     var confirmDelete by remember(loc.id) { mutableStateOf(false) }
