@@ -49,3 +49,30 @@ class PartsLogicTest {
         assertEquals("AA", colLetter(27))
     }
 }
+
+
+class UpdateVersionComparisonTest {
+    @Test fun olderReleaseIsNotAnUpdate() {
+        assertFalse(isNewerVersion("v1.2.128", "1.2.129"))
+    }
+
+    @Test fun newerReleaseIsAnUpdate() {
+        assertTrue(isNewerVersion("v1.2.130", "1.2.129"))
+    }
+
+    @Test fun equalVersionsAreNotAnUpdate() {
+        assertFalse(isNewerVersion("1.2.129", "v1.2.129"))
+    }
+
+    @Test fun numericSegmentsAreComparedByValue() {
+        assertTrue(isNewerVersion("1.2.130", "1.2.99"))
+    }
+
+    @Test fun missingTrailingSegmentsAreZero() {
+        assertFalse(isNewerVersion("1.2", "1.2.0"))
+    }
+
+    @Test fun invalidVersionIsNotAnUpdate() {
+        assertFalse(isNewerVersion("latest", "1.2.129"))
+    }
+}
