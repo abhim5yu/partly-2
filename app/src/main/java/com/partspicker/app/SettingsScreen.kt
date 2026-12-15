@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -71,6 +73,7 @@ fun SettingsScreen(
     val openGroups = remember { mutableStateMapOf<String, Boolean>() }
     var rangeOpen by remember { mutableStateOf(false) }
     var backupOpen by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
     var aiImportOpen by remember { mutableStateOf(false) }
 
     var start by remember { mutableStateOf("") }
@@ -239,9 +242,9 @@ fun SettingsScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PillButton("Export backup", onClick = onExportBackup, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
-                        PillButton("Restore backup", onClick = onImportBackup, modifier = Modifier.weight(1f))
+                        PillButton("Restore backup", onClick = { confirmRestore = true }, modifier = Modifier.weight(1f))
                     }
-                    StatusText(vm.backupStatus, c.success)
+                    StatusText(vm.backupStatus, if (vm.backupStatus.contains("failed", ignoreCase = true)) c.error else c.success)
                 }
             }
 
@@ -258,6 +261,22 @@ fun SettingsScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+
+    if (confirmRestore) {
+        AlertDialog(
+            onDismissRequest = { confirmRestore = false },
+            title = { Text("Restore backup?") },
+            text = { Text("Restoring replaces your current parts, saved locations, model codes, and appearance preferences with the backup. Your Google Sheets links and credentials are kept. Export a backup of your current data first if you may need it.") },
+            confirmButton = {
+                TextButton(onClick = { confirmRestore = false; onImportBackup() }) {
+                    Text("Choose backup")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRestore = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
