@@ -608,18 +608,19 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun partKey(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
 
-    private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false) {
+    private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false, name: String = "") {
         val pn = partNumber.trim()
         if (pn.isEmpty()) return
         val key = partKey(pn)
         val now = System.currentTimeMillis()
         val existing = savedParts.firstOrNull { partKey(it.partNumber) == key }
         savedParts = if (existing == null) {
-            savedParts + SavedPart(pn, rawBarcodeValue = rawBarcodeValue, addedAt = now,
+            savedParts + SavedPart(pn, name = name.trim(), rawBarcodeValue = rawBarcodeValue, addedAt = now,
                 lastUsedAt = if (markUsed) now else 0L, usageCount = if (markUsed) 1 else 0)
         } else savedParts.map { item ->
             if (partKey(item.partNumber) == key) item.copy(
                 rawBarcodeValue = rawBarcodeValue.ifBlank { item.rawBarcodeValue },
+                name = name.trim().ifBlank { item.name },
                 lastUsedAt = if (markUsed) now else item.lastUsedAt,
                 usageCount = if (markUsed) item.usageCount + 1 else item.usageCount
             ) else item
@@ -778,7 +779,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun finalizeAdd(pn: String, loc: String) {
-        upsertDatabasePart(pn, markUsed = true)
+        upsertDatabasePart(pn, markUsed = true, name = partNameInput)
         parts = parts + Part(PartsLogic.makeId(), pn, loc)
         storage.saveParts(parts)
         resetFormAfterAdd(loc)
@@ -823,6 +824,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun resetFormAfterAdd(loc: String) {
         partNumberInput = ""
+        partNameInput = ""
+        partNameLookupStatus = ""
         // When the location is locked, keep it as-is so multiple parts can be
         // added to the same location in a row without retyping it.
         locationInput = if (locationLocked) loc else suggestNextLocation(loc)
