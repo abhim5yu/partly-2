@@ -118,7 +118,12 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         PartCatalog.ensureLoaded(getApplication<Application>())
         val existingName = savedParts.firstOrNull { partKey(it.partNumber) == key }?.name
             ?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(pn)
-        if (existingName != null || key in partNameLookups) return
+        if (existingName != null) {
+            partNameInput = existingName
+            partNameLookupStatus = "Part name found."
+            return
+        }
+        if (key in partNameLookups) return
         val apiKey = soloCatalogApiKey
         if (apiKey.isBlank()) {
             partNameLookupStatus = "Add your SoloCatalog API key in Settings to look up part names."
