@@ -14,8 +14,6 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     env:
-      VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: '1.2.pr${{ github.run_number }}'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +30,18 @@ jobs:
 
       - name: Run unit tests
         run: gradle test
+
+      # The PR workflow has its own run_number (starting at 1), which can be
+      # lower than the installed app. Continue from the latest published release.
+      - name: Set version above latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/${{ github.repository }}/releases/latest | jq -r '.tag_name')
+          current=${latest##*.}
+          next=$((current + 1))
+          echo "VERSION_CODE=$next" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.2.$next" >> "$GITHUB_ENV"
 
       - name: Decode existing release keystore
         env:
