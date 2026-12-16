@@ -1,5 +1,10 @@
 package com.partspicker.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -51,6 +56,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -161,6 +168,20 @@ fun MainScreen(
     // The glass nav refracts whatever is recorded here (see Glass.kt). The nav itself is a
     // sibling of this box, not a child, so it never ends up inside its own backdrop.
     val glassBackdrop = rememberGlassBackdrop()
+    var navVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        var previousIndex = listState.firstVisibleItemIndex
+        var previousOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                val movingDown = index > previousIndex || (index == previousIndex && offset > previousOffset)
+                val movingUp = index < previousIndex || (index == previousIndex && offset < previousOffset)
+                if (movingDown) navVisible = false
+                else if (movingUp) navVisible = true
+                previousIndex = index
+                previousOffset = offset
+            }
+    }
 
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
         Box(Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)) {
@@ -316,12 +337,19 @@ fun MainScreen(
         }
         }
 
-        CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
-            NavDock(
-                onSheets = onOpenSheets,
-                onSettings = onOpenSettings,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+        AnimatedVisibility(
+            visible = navVisible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(animationSpec = tween(160)) + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut(animationSpec = tween(120)) + slideOutVertically(targetOffsetY = { it })
+        ) {
+            CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
+                NavDock(
+                    onSheets = onOpenSheets,
+                    onSettings = onOpenSettings,
+                    modifier = Modifier
+                )
+            }
         }
     }
     if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
