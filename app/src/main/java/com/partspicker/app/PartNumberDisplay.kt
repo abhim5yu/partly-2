@@ -41,9 +41,13 @@ fun PartNumberText(
 ) {
     val c = LocalAppColors.current
     val compact = value.filterNot(Char::isWhitespace)
-    val groups = when (compact.length) {
-        10 -> listOf(compact.substring(0, 5), compact.substring(5, 10))
-        13 -> listOf(compact.substring(0, 5), compact.substring(5, 10), compact.substring(10, 13))
+    val groups = when {
+        compact.length == 10 -> listOf(compact.substring(0, 5), compact.substring(5, 10))
+        compact.length > 10 -> listOf(
+            compact.substring(0, 5),
+            compact.substring(5, 10),
+            compact.substring(10)
+        )
         else -> emptyList()
     }
     val styled = buildAnnotatedString {
