@@ -81,8 +81,32 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                         Text(if (rangeOpen) "−" else "+", color = c.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                     if (rangeOpen) {
-                        RangeInput("From", "13A010101", start, { start = it; status = "" }, letterA, { letterA = it.take(1).uppercase(); status = "" }, letterB, { letterB = it.take(1).uppercase(); status = "" })
-                        RangeInput("To", "13A010114", end, { end = it; status = "" }, letterA, { letterA = it.take(1).uppercase(); status = "" }, letterB, { letterB = it.take(1).uppercase(); status = "" })
+                        RangeInput("From", "13A010101", start) { start = it; status = "" }
+                        RangeInput("To", "13A010114", end) { end = it; status = "" }
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SectionLabel("Optional letter suffixes")
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("Start letter", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    PillField(letterA, { letterA = it.take(1).uppercase(); status = "" }, "A",
+                                        Modifier.fillMaxWidth(), lettersOnly = true, centered = true,
+                                        background = c.surface, horizontalPadding = 0.dp)
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("End letter", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    PillField(letterB, { letterB = it.take(1).uppercase(); status = "" }, "E",
+                                        Modifier.fillMaxWidth(), lettersOnly = true, centered = true,
+                                        background = c.surface, horizontalPadding = 0.dp)
+                                }
+                            }
+                            Text(
+                                "Creates each numbered location with every letter in the range, e.g. A–E. Leave both blank for number-only locations.",
+                                color = c.muted, fontSize = 12.sp, lineHeight = 17.sp
+                            )
+                        }
                         if (preview.isNotBlank()) Text(preview, color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
                         result?.error?.let { Text(it, color = c.error, fontSize = 12.sp) }
                         if (status.isNotBlank()) Text(status, color = c.success, fontSize = 12.sp)
@@ -142,18 +166,12 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun RangeInput(
-    label: String, placeholder: String, value: String, onValue: (String) -> Unit,
-    letterA: String, onLetterA: (String) -> Unit, letterB: String, onLetterB: (String) -> Unit
+    label: String, placeholder: String, value: String, onValue: (String) -> Unit
 ) {
     val c = LocalAppColors.current
     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(c.surface2).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
         SectionLabel(label)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillField(value, onValue, placeholder, Modifier.weight(1f), mono = true, fontWeight = FontWeight.Bold, background = c.surface)
-            PillField(letterA, onLetterA, "A", Modifier.widthIn(min = 42.dp, max = 42.dp), lettersOnly = true, centered = true, background = c.surface, horizontalPadding = 0.dp)
-            Text("–", color = c.muted)
-            PillField(letterB, onLetterB, "E", Modifier.widthIn(min = 42.dp, max = 42.dp), lettersOnly = true, centered = true, background = c.surface, horizontalPadding = 0.dp)
-        }
+        PillField(value, onValue, placeholder, Modifier.fillMaxWidth(), mono = true, fontWeight = FontWeight.Bold, background = c.surface)
     }
 }
