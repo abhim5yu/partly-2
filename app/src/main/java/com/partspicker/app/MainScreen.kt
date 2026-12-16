@@ -125,8 +125,10 @@ fun MainScreen(
     listState: LazyListState,
     onOpenSheets: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenDatabase: () -> Unit
+    onOpenDatabase: () -> Unit,
+    onOpenLocations: () -> Unit
 ) {
+    var showModelCodes by remember { mutableStateOf(false) }
     val c = LocalAppColors.current
     val context = LocalContext.current
     rememberPartCatalogLoaded()
@@ -247,7 +249,7 @@ fun MainScreen(
             }
 
             if (!searching) {
-                item(key = "bento") { Bento(vm.parts.size, vm.locations.size, vm.modelCodes.size) }
+                item(key = "bento") { Bento(vm.parts.size, vm.locations.size, vm.modelCodes.size, onOpenDatabase, onOpenLocations) { showModelCodes = true } }
 
                 if (dupCount > 0) {
                     item(key = "dup") { DupAlert(dupCount) { vm.showDupView = true } }
@@ -333,6 +335,7 @@ fun MainScreen(
             )
         }
     }
+    if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
 }
 
 @Composable
@@ -440,7 +443,7 @@ private fun DupAlert(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Bento(parts: Int, locations: Int, models: Int) {
+private fun Bento(parts: Int, locations: Int, models: Int, onParts: () -> Unit, onLocations: () -> Unit, onModels: () -> Unit) {
     val c = LocalAppColors.current
     Row(
         // Was 172.dp — too short for the two stacked small tiles once a number (34sp) and
@@ -456,6 +459,7 @@ private fun Bento(parts: Int, locations: Int, models: Int) {
                 .lift(RadiusXl)
                 .clip(RadiusXl)
                 .background(c.ink)
+                .clickable(onClick = onParts)
                 .padding(horizontal = 22.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -471,14 +475,14 @@ private fun Bento(parts: Int, locations: Int, models: Int) {
             )
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SmallTile(locations.toString(), "Locations", c.surface, true, Modifier.weight(1f))
-            SmallTile(models.toString(), "Model codes", c.surface2, false, Modifier.weight(1f))
+            SmallTile(locations.toString(), "Locations", c.surface, true, Modifier.weight(1f), onLocations)
+            SmallTile(models.toString(), "Model codes", c.surface2, false, Modifier.weight(1f), onModels)
         }
     }
 }
 
 @Composable
-private fun SmallTile(num: String, label: String, bg: androidx.compose.ui.graphics.Color, raised: Boolean, modifier: Modifier) {
+private fun SmallTile(num: String, label: String, bg: androidx.compose.ui.graphics.Color, raised: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Column(
         modifier
@@ -486,6 +490,7 @@ private fun SmallTile(num: String, label: String, bg: androidx.compose.ui.graphi
             .then(if (raised) Modifier.lift(Radius) else Modifier)
             .clip(Radius)
             .background(bg)
+            .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {

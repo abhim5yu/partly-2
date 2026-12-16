@@ -1,0 +1,159 @@
+package com.partspicker.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
+    val c = LocalAppColors.current
+    var rangeOpen by remember { mutableStateOf(true) }
+    var start by remember { mutableStateOf("") }
+    var end by remember { mutableStateOf("") }
+    var letterA by remember { mutableStateOf("") }
+    var letterB by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    val openGroups = remember { mutableStateMapOf<String, Boolean>() }
+    val groups = remember(vm.locations) { vm.locations.groupBy { it.group.ifEmpty { "Other locations" } } }
+    val result = remember(start, end, letterA, letterB) {
+        if (start.isBlank() && end.isBlank()) null
+        else PartsLogic.computeRangeCodes(start.trim(), end.trim(), letterA.trim(), letterB.trim())
+    }
+    val codes = result?.codes
+    val preview = codes?.let {
+        val sample = if (it.size <= 4) it.joinToString(", ") else "${it[0]}, ${it[1]}, … , ${it.last()}"
+        "${it.size} location${if (it.size == 1) "" else "s"}: $sample"
+    }.orEmpty()
+    val backdrop = rememberGlassBackdrop()
+
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+        Box(Modifier.fillMaxSize().background(c.bg).glassBackdropSource(backdrop)) {
+            Column(
+                Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth()
+                    .fillMaxHeight().padding(top = 28.dp).verticalScroll(rememberScrollState())
+                    .padding(bottom = 120.dp)
+            ) {
+                Column(Modifier.padding(horizontal = 22.dp, vertical = 8.dp)) {
+                    Eyebrow("Inventory")
+                    Text("Locations", color = c.text, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp)
+                    Text("${vm.locations.size} saved locations", color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp)).background(c.surface).padding(14.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable { rangeOpen = !rangeOpen }.padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Add a location range", color = c.text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(if (rangeOpen) "−" else "+", color = c.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (rangeOpen) {
+                        RangeInput("From", "13A010101", start, { start = it; status = "" }, letterA, { letterA = it.take(1).uppercase(); status = "" }, letterB, { letterB = it.take(1).uppercase(); status = "" })
+                        RangeInput("To", "13A010114", end, { end = it; status = "" }, letterA, { letterA = it.take(1).uppercase(); status = "" }, letterB, { letterB = it.take(1).uppercase(); status = "" })
+                        if (preview.isNotBlank()) Text(preview, color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+                        result?.error?.let { Text(it, color = c.error, fontSize = 12.sp) }
+                        if (status.isNotBlank()) Text(status, color = c.success, fontSize = 12.sp)
+                        PillButton("Add range", onClick = {
+                            val generated = codes ?: return@PillButton
+                            val group = start.trim() + " – " + end.trim() +
+                                if (letterA.isNotBlank() && letterB.isNotBlank()) " (${letterA.trim()}-${letterB.trim()})" else ""
+                            val (added, skipped) = vm.addLocations(generated, group)
+                            start = ""; end = ""; letterA = ""; letterB = ""
+                            status = "$added added" + if (skipped > 0) ", $skipped already existed." else "."
+                        }, modifier = Modifier.fillMaxWidth(), enabled = codes != null)
+                    }
+                }
+
+                SectionLabel("Saved locations", Modifier.padding(start = 22.dp, top = 12.dp, bottom = 10.dp))
+                if (vm.locations.isEmpty()) Text("No locations saved yet.", Modifier.padding(horizontal = 22.dp), color = c.muted, fontSize = 14.sp)
+                groups.forEach { (name, items) ->
+                    val expanded = openGroups[name] ?: true
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp)).background(c.surface)
+                            .clickable { openGroups[name] = !expanded }
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (expanded) "−" else "+", color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(name, Modifier.weight(1f).padding(start = 12.dp), color = c.text, fontWeight = FontWeight.ExtraBold)
+                        Text("(${items.size})", color = c.muted)
+                    }
+                    if (expanded) items.forEach { loc ->
+                        var confirm by remember(loc.id) { mutableStateOf(false) }
+                        Row(
+                            Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp)).background(c.surface2)
+                                .padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(loc.value, Modifier.weight(1f), color = c.text, fontWeight = FontWeight.SemiBold)
+                            IconBtn(Icons.Filled.Close, "Delete location", { confirm = true }, tint = c.error)
+                        }
+                        if (confirm) AlertDialog(
+                            onDismissRequest = { confirm = false },
+                            title = { Text("Remove ${loc.value}?") },
+                            text = { Text("This removes the saved location from the list. Parts assigned to it are not deleted.") },
+                            confirmButton = { TextButton(onClick = { confirm = false; vm.deleteLocation(loc.id) }) { Text("Remove") } },
+                            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+                        )
+                    }
+                }
+            }
+        }
+        CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+            Dock("Back", Icons.AutoMirrored.Filled.ArrowBack, onBack, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+@Composable
+private fun RangeInput(
+    label: String, placeholder: String, value: String, onValue: (String) -> Unit,
+    letterA: String, onLetterA: (String) -> Unit, letterB: String, onLetterB: (String) -> Unit
+) {
+    val c = LocalAppColors.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(c.surface2).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        SectionLabel(label)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PillField(value, onValue, placeholder, Modifier.weight(1f), mono = true, fontWeight = FontWeight.Bold, background = c.surface)
+            PillField(letterA, onLetterA, "A", Modifier.widthIn(min = 42.dp, max = 42.dp), lettersOnly = true, centered = true, background = c.surface, horizontalPadding = 0.dp)
+            Text("–", color = c.muted)
+            PillField(letterB, onLetterB, "E", Modifier.widthIn(min = 42.dp, max = 42.dp), lettersOnly = true, centered = true, background = c.surface, horizontalPadding = 0.dp)
+        }
+    }
+}
