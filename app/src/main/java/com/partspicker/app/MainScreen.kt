@@ -335,6 +335,7 @@ fun MainScreen(
             )
         }
     }
+    if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
 }
 
 @Composable
@@ -383,7 +384,6 @@ private fun SectionHeaderRow(sectionKey: String) {
             )
         }
     }
-    if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
 }
 
 /** Floating glass nav: exactly two buttons — Sheets and Settings. */
