@@ -56,7 +56,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
 
         OnboardingStep("01", "Add a part", "Enter a part number and its location. Keep adding to build your inventory.")
         OnboardingStep("02", "Find it fast", "Search by part number or location, then tap a location to see what’s stored there.")
-        OnboardingStep("03", "Make it yours", "Save location codes and model names in Settings. Open Sheets from the home screen whenever you want to connect a spreadsheet.")
+        OnboardingStep("03", "Make it yours", "Use the Locations and Model codes cards on the home screen to manage saved codes. Open Sheets whenever you want to connect a spreadsheet.")
 
         Spacer(Modifier.height(30.dp))
         PillButton(
