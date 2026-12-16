@@ -271,7 +271,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
 
     if (showPreview) {
         var editedRows by remember(validRows) { mutableStateOf(validRows.toList()) }
-        var selected by remember(validRows) { mutableStateOf(emptySet<Int>()) }
+        var selected by remember(validRows) { mutableStateOf(editedRows.indices.toSet()) }
         val locationContents = remember(vm.parts) { vm.parts.groupBy { it.location.trim().lowercase() } }
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
@@ -283,6 +283,15 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         Column(Modifier.weight(1f)) {
                             Text("Review import", color = c.text, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                             Text("${selected.size} of ${editedRows.size} selected", color = c.muted, fontSize = 13.sp)
+                            PillButton(
+                                if (selected.size == editedRows.size) "Deselect all" else "Select all",
+                                onClick = {
+                                    selected = if (selected.size == editedRows.size) emptySet()
+                                    else editedRows.indices.toSet()
+                                },
+                                container = c.surface2, content = c.text,
+                                height = 32.dp, fontSize = 12.sp, horizontalPadding = 12.dp
+                            )
                         }
                         PillButton("Close", onClick = { showPreview = false }, container = c.surface2, content = c.text, height = 40.dp)
                     }
@@ -317,9 +326,28 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                                 }, modifier = Modifier.width(150.dp).padding(horizontal = 8.dp),
                                     textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 12.sp),
                                     cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
-                                Checkbox(checked = index in selected, onCheckedChange = { checked ->
-                                    selected = if (checked) selected + index else selected - index
-                                }, modifier = Modifier.width(66.dp).padding(horizontal = 8.dp))
+                                val isSelected = index in selected
+                                Box(
+                                    Modifier.width(66.dp).padding(horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        Modifier.size(28.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(if (isSelected) c.accent else c.surface2)
+                                            .clickable {
+                                                selected = if (isSelected) selected - index else selected + index
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Filled.Check else Icons.Filled.Close,
+                                            contentDescription = if (isSelected) "Selected" else "Not selected",
+                                            tint = if (isSelected) c.onAccent else c.muted,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
                             }
                             HorizontalDivider(color = c.line)
                         }
@@ -354,6 +382,7 @@ PART NUMBER | LOCATION | PART NAME
 - A handwritten location may apply to multiple nearby parts. Assign it to all clearly associated parts.
 - Use a blank location when none is identifiable or cannot be read confidently.
 - Preserve exact location codes; do not add or alter characters.
+- Do not insert spaces inside part numbers or location codes.
 - Leave missing part names blank.
 - If a part number cannot be read confidently, leave the PART NUMBER field blank rather than adding an uncertainty marker.
 - Do not omit any records.
@@ -363,19 +392,25 @@ PART NUMBER | LOCATION | PART NAME
 data class AiImportRow(val partNumber: String, val location: String, val partName: String)
 
 private fun parseAiImportText(text: String): List<AiImportRow> {
+    fun code(value: String) = value.trim().replace(Regex("\\s+"), "")
     return text.lineSequence().mapNotNull { raw ->
-        val line = raw.trim().removePrefix("\uFEFF")
-        if (line.isBlank() || line.equals("PARTLY_IMPORT_V1", true) ||
-            line.startsWith("PART_NUMBER", true) || line.startsWith("PART NUMBER", true) ||
-            line.startsWith("#")) return@mapNotNull null
+        val line = raw.trim().removePrefix("\\uFEFF")
+            .removePrefix("```").removeSuffix("```").trim()
+        if (line.isBlank() || line.equals("PARTLY_IMPORT_V1", true) || line.startsWith("#")) {
+            return@mapNotNull null
+        }
+        val content = line.trim().trim('|').trim()
         val delimiter = when {
-            line.contains('|') -> '|'
-            line.contains('\t') -> '\t'
+            content.contains('|') -> '|'
+            content.contains('\\t') -> '\\t'
             else -> return@mapNotNull null
         }
-        val fields = line.split(delimiter, limit = 3)
-        if (fields.size != 3) return@mapNotNull AiImportRow("", "", "")
-        AiImportRow(fields[0].trim(), fields[1].trim(), fields[2].trim())
+        val fields = content.split(delimiter, limit = 3).map { it.trim() }
+        if (fields.size < 3) return@mapNotNull null
+        val first = fields[0].uppercase().replace(Regex("[^A-Z]"), "")
+        if (first == "PARTNUMBER" || first == "PARTNO" ||
+            fields.all { it.replace(Regex("[-: ]"), "").isBlank() }) return@mapNotNull null
+        AiImportRow(code(fields[0]), code(fields[1]), fields[2])
     }.toList()
 }
 
