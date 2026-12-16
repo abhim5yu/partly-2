@@ -272,7 +272,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     if (showPreview) {
         var editedRows by remember(validRows) { mutableStateOf(validRows.toList()) }
         var selected by remember(validRows) { mutableStateOf(editedRows.indices.toSet()) }
-        val locationContents = remember(vm.parts) { vm.parts.groupBy { it.location.trim().lowercase() } }
+        val locationContents = remember(vm.parts) { vm.parts.groupBy { it.location.trim().replace(Regex("\\\\s+"), "").lowercase() } }
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -394,7 +394,7 @@ data class AiImportRow(val partNumber: String, val location: String, val partNam
 private fun parseAiImportText(text: String): List<AiImportRow> {
     fun code(value: String) = value.trim().replace(Regex("\\s+"), "")
     return text.lineSequence().mapNotNull { raw ->
-        val line = raw.trim().removePrefix("\\uFEFF")
+        val line = raw.trim().removePrefix("\uFEFF")
             .removePrefix("```").removeSuffix("```").trim()
         if (line.isBlank() || line.equals("PARTLY_IMPORT_V1", true) || line.startsWith("#")) {
             return@mapNotNull null
