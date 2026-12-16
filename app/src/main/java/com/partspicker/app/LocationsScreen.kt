@@ -44,6 +44,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
     var rangeOpen by remember { mutableStateOf(true) }
     var start by remember { mutableStateOf("") }
     var end by remember { mutableStateOf("") }
+    var endManuallyEdited by remember { mutableStateOf(false) }
     var letterA by remember { mutableStateOf("") }
     var letterB by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
@@ -81,8 +82,16 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                         Text(if (rangeOpen) "−" else "+", color = c.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                     if (rangeOpen) {
-                        RangeInput("From", "13A010101", start) { start = it; status = "" }
-                        RangeInput("To", "13A010114", end) { end = it; status = "" }
+                        RangeInput("From", "13A010101", start) {
+                            start = it
+                            if (!endManuallyEdited) end = it
+                            status = ""
+                        }
+                        RangeInput("To", "13A010101", end) {
+                            end = it
+                            endManuallyEdited = true
+                            status = ""
+                        }
                         Column(
                             Modifier.fillMaxWidth().padding(vertical = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -115,7 +124,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                             val group = start.trim() + " – " + end.trim() +
                                 if (letterA.isNotBlank() && letterB.isNotBlank()) " (${letterA.trim()}-${letterB.trim()})" else ""
                             val (added, skipped) = vm.addLocations(generated, group)
-                            start = ""; end = ""; letterA = ""; letterB = ""
+                            start = ""; end = ""; endManuallyEdited = false; letterA = ""; letterB = ""
                             status = "$added added" + if (skipped > 0) ", $skipped already existed." else "."
                         }, modifier = Modifier.fillMaxWidth(), enabled = codes != null)
                     }
@@ -124,7 +133,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                 SectionLabel("Saved locations", Modifier.padding(start = 22.dp, top = 12.dp, bottom = 10.dp))
                 if (vm.locations.isEmpty()) Text("No locations saved yet.", Modifier.padding(horizontal = 22.dp), color = c.muted, fontSize = 14.sp)
                 groups.forEach { (name, items) ->
-                    val expanded = openGroups[name] ?: true
+                    val expanded = openGroups[name] ?: false
                     Row(
                         Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()
                             .clip(RoundedCornerShape(22.dp)).background(c.surface)
