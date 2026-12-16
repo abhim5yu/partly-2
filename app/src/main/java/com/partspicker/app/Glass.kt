@@ -585,12 +585,12 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
             .lift(RadiusXl)
             .clip(RadiusXl)
             .background(c.surface)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // live preview
         Box(
-            Modifier.fillMaxWidth().height(96.dp).clip(Radius),
+            Modifier.fillMaxWidth().height(76.dp).clip(Radius),
             contentAlignment = Alignment.Center
         ) {
             Box(Modifier.fillMaxSize().glassBackdropSource(backdrop)) { PreviewWallpaper(wall) }
@@ -618,7 +618,7 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
             swatches.forEachIndexed { i, b ->
                 Box(
                     Modifier
-                        .size(30.dp)
+                        .size(26.dp)
                         .clip(CircleShape)
                         .background(b)
                         .border(if (wall == i) 2.dp else 1.dp, if (wall == i) c.accent else c.line, CircleShape)
