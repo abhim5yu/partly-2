@@ -51,7 +51,7 @@ fun PartNumberText(
             append(value)
         } else {
             groups.forEachIndexed { index, group ->
-                if (index > 0) append(" ")
+                if (index > 0) append("\u2009")
                 val groupColor = when (index) {
                     0 -> c.accent
                     1 -> Color(0xFF3D83C6)
