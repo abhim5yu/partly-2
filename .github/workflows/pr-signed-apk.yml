@@ -9,8 +9,12 @@ permissions:
 
 jobs:
   build-signed-apk:
-    # Never expose release secrets to fork-originated pull requests.
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    # Signing secrets are only available to owner-authored PRs from this repository.
+    # Forks and PRs from other contributors still use the unsigned verification workflow.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.login == 'abhim5yu')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +33,8 @@ jobs:
       - name: Run unit tests
         run: gradle test
 
-      # Match the app's existing release version scheme and stay above the
-      # latest published version so Android does not reject it as a downgrade.
+      # Match release.yml's v1.2.<versionCode> scheme and ensure Android accepts
+      # this APK as an update over the latest published release.
       - name: Set version above latest release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,19 +47,21 @@ jobs:
           echo "VERSION_CODE=$next" >> "$GITHUB_ENV"
           echo "VERSION_NAME=1.2.$next" >> "$GITHUB_ENV"
 
-      - name: Decode keystore
+      - name: Decode existing release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           test -n "$KEYSTORE_BASE64" || { echo "KEYSTORE_BASE64 secret is missing"; exit 1; }
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/partly.jks"
+          test -s "$GITHUB_WORKSPACE/partly.jks"
 
-      - name: Check existing signing key
+      - name: Check existing release signing key
         env:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          test -n "$KS_PASS" && test -n "$KS_ALIAS"
+          test -n "$KS_PASS" || { echo "KEYSTORE_PASSWORD secret is missing"; exit 1; }
+          test -n "$KS_ALIAS" || { echo "KEY_ALIAS secret is missing"; exit 1; }
           keytool -list -keystore "$GITHUB_WORKSPACE/partly.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS"
 
       - name: Build signed release APK
@@ -64,7 +70,44 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease
+        run: |
+          test -n "$KEYSTORE_PASSWORD" || { echo "KEYSTORE_PASSWORD secret is missing"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "KEY_ALIAS secret is missing"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "KEY_PASSWORD secret is missing"; exit 1; }
+          gradle assembleRelease
+
+      - name: Verify APK signature and update compatibility
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          AAPT=$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          test -x "$APKSIGNER" || { echo "Android apksigner was not found"; exit 1; }
+          test -x "$AAPT" || { echo "Android aapt was not found"; exit 1; }
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
+          APK_CERT=$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' \
+            "$RUNNER_TEMP/apk-signature.txt" | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          KEY_CERT=$(keytool -exportcert -keystore "$GITHUB_WORKSPACE/partly.jks" \
+            -storepass "$KS_PASS" -alias "$KS_ALIAS" | openssl dgst -sha256 | awk '{print toupper($2)}')
+          test -n "$APK_CERT" || { echo "Could not read APK signer certificate digest"; exit 1; }
+          test "$APK_CERT" = "$KEY_CERT" || { echo "APK signer does not match the configured release keystore"; exit 1; }
+
+          BADGING=$("$AAPT" dump badging "$APK")
+          APP_ID=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)
+          APK_VERSION_CODE=$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)
+          test "$APP_ID" = "com.partspicker.app" || { echo "Unexpected application ID: $APP_ID"; exit 1; }
+          test "$APK_VERSION_CODE" = "$VERSION_CODE" || {
+            echo "APK versionCode $APK_VERSION_CODE does not match expected $VERSION_CODE"; exit 1;
+          }
+
+          echo "Verified: package=$APP_ID versionCode=$APK_VERSION_CODE signerSha256=$APK_CERT"
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
