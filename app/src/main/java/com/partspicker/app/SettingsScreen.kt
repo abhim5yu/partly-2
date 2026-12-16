@@ -69,7 +69,6 @@ fun SettingsScreen(
     onImportBackup: () -> Unit = {}
 ) {
     val c = LocalAppColors.current
-    val openGroups = remember { mutableStateMapOf<String, Boolean>() }
     var backupOpen by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
     var aiImportOpen by remember { mutableStateOf(false) }
@@ -144,22 +143,6 @@ fun SettingsScreen(
 
             item { SettingsLabel("AI Import") }
             item { AiImportCard(vm, open = aiImportOpen, onToggle = { aiImportOpen = !aiImportOpen }) }
-
-            item { SettingsLabel("Saved locations") }
-            if (vm.locations.isEmpty()) {
-                item { Text("No locations yet.", Modifier.padding(start = 22.dp), color = c.muted, fontSize = 14.sp) }
-            }
-            groups.forEach { (name, items) ->
-                val open = openGroups[name] == true
-                item(key = "group:$name") {
-                    GroupHeader(name, items.size, open) { openGroups[name] = !open }
-                }
-                if (open) {
-                    itemsIndexed(items, key = { _, l -> l.id }) { i, loc ->
-                        LocationRow(loc, last = i == items.lastIndex) { vm.deleteLocation(loc.id) }
-                    }
-                }
-            }
 
             item { SettingsLabel("Backup & restore") }
             item {
