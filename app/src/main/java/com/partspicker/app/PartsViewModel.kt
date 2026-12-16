@@ -1010,6 +1010,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         storage.saveLocations(locations)
     }
 
+    fun deleteLocationGroup(group: String) {
+        locations = locations.filterNot { it.group.ifEmpty { "Other locations" } == group }
+        storage.saveLocations(locations)
+    }
+
     fun exportBackup(uri: Uri) {
         try {
             val output = getApplication<Application>().contentResolver.openOutputStream(uri)
