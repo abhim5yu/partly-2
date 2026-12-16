@@ -69,33 +69,10 @@ fun SettingsScreen(
     onImportBackup: () -> Unit = {}
 ) {
     val c = LocalAppColors.current
-    var showModelCodes by remember { mutableStateOf(false) }
     val openGroups = remember { mutableStateMapOf<String, Boolean>() }
-    var rangeOpen by remember { mutableStateOf(false) }
     var backupOpen by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
     var aiImportOpen by remember { mutableStateOf(false) }
-
-    var start by remember { mutableStateOf("") }
-    var end by remember { mutableStateOf("") }
-    var letterA by remember { mutableStateOf("") }
-    var letterB by remember { mutableStateOf("") }
-    var rangeStatus by remember { mutableStateOf("") }
-
-    val rangeResult = remember(start, end, letterA, letterB) {
-        if (start.isEmpty() && end.isEmpty()) null
-        else PartsLogic.computeRangeCodes(start.trim(), end.trim(), letterA.trim(), letterB.trim())
-    }
-    val rangeCodes = rangeResult?.codes
-    val rangePreview = rangeCodes?.let { codes ->
-        val sample = if (codes.size <= 4) codes.joinToString(", ")
-        else codes[0] + ", " + codes[1] + ", … , " + codes.last()
-        "${codes.size} location${if (codes.size == 1) "" else "s"}: $sample"
-    } ?: ""
-
-    val groups = remember(vm.locations) {
-        vm.locations.groupBy { it.group.ifEmpty { "Other locations" } }
-    }
 
     // The Back dock refracts whatever is recorded here (see Glass.kt). The dock is a sibling of
     // this box, so it never ends up inside its own backdrop.
@@ -165,55 +142,6 @@ fun SettingsScreen(
                 )
             }
 
-            item { SettingsLabel("Part number decoding") }
-            item {
-                Row(
-                    Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                        .heightIn(min = 68.dp)
-                        .lift(Radius)
-                        .clip(Radius)
-                        .background(c.surface)
-                        .clickable { showModelCodes = true }
-                        .padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Model codes", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = c.accent, modifier = Modifier.size(22.dp))
-                }
-            }
-
-            item { SettingsLabel("Add a range") }
-            item {
-                CollapsibleCard(title = "Add a location range", open = rangeOpen, onToggle = { rangeOpen = !rangeOpen }) {
-                    RangeGroup("From", "13A010101", start, { start = it; rangeStatus = "" }, letterA, { letterA = it; rangeStatus = "" }, letterB, { letterB = it; rangeStatus = "" })
-                    RangeGroup("To", "13A010114", end, { end = it; rangeStatus = "" }, letterA, { letterA = it; rangeStatus = "" }, letterB, { letterB = it; rangeStatus = "" })
-
-                    StatusText(rangePreview, c.muted, weight = FontWeight.Normal)
-                    StatusText(rangeResult?.error ?: "", c.error)
-                    StatusText(rangeStatus, c.success)
-
-                    PillButton(
-                        "Add range",
-                        onClick = {
-                            val codes = rangeCodes ?: return@PillButton
-                            val la = letterA.trim()
-                            val lb = letterB.trim()
-                            val label = start.trim() + " – " + end.trim() +
-                                if (la.isNotEmpty() && lb.isNotEmpty()) " ($la-$lb)" else ""
-                            val (added, skipped) = vm.addLocations(codes, label)
-                            start = ""; end = ""; letterA = ""; letterB = ""
-                            rangeStatus = "$added location${if (added == 1) "" else "s"} added" +
-                                (if (skipped > 0) ", $skipped already existed" else "") + "."
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = rangeCodes != null
-                    )
-                }
-            }
-
             item { SettingsLabel("AI Import") }
             item { AiImportCard(vm, open = aiImportOpen, onToggle = { aiImportOpen = !aiImportOpen }) }
 
@@ -279,7 +207,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
 }
 
 @Composable
@@ -646,7 +573,7 @@ private fun LocationRow(loc: LocationItem, last: Boolean, onDelete: () -> Unit) 
     }
 }
 @Composable
-private fun ModelCodesSheet(vm: PartsViewModel, onDismiss: () -> Unit) {
+fun ModelCodesSheet(vm: PartsViewModel, onDismiss: () -> Unit) {
     val c = LocalAppColors.current
     var code by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
