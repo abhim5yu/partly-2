@@ -1,11 +1,5 @@
 package com.partspicker.app
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.tween
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -57,13 +51,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -169,20 +162,6 @@ fun MainScreen(
     // The glass nav refracts whatever is recorded here (see Glass.kt). The nav itself is a
     // sibling of this box, not a child, so it never ends up inside its own backdrop.
     val glassBackdrop = rememberGlassBackdrop()
-    var navVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(listState) {
-        var previousIndex = listState.firstVisibleItemIndex
-        var previousOffset = listState.firstVisibleItemScrollOffset
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) ->
-                val movingDown = index > previousIndex || (index == previousIndex && offset > previousOffset)
-                val movingUp = index < previousIndex || (index == previousIndex && offset < previousOffset)
-                if (movingDown) navVisible = false
-                else if (movingUp) navVisible = true
-                previousIndex = index
-                previousOffset = offset
-            }
-    }
 
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
         Box(Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)) {
@@ -265,7 +244,18 @@ fun MainScreen(
                         background = c.surface,
                         leading = {
                             Icon(Icons.Filled.Search, null, tint = c.muted, modifier = Modifier.size(22.dp))
-                        }
+                        },
+                        trailing = if (vm.searchQuery.isNotEmpty()) {
+                            {
+                                IconBtn(
+                                    icon = Icons.Filled.Close,
+                                    desc = "Clear search",
+                                    onClick = { vm.searchQuery = "" },
+                                    tint = c.muted,
+                                    size = 48.dp
+                                )
+                            }
+                        } else null
                     )
                 }
             }
@@ -338,19 +328,14 @@ fun MainScreen(
         }
         }
 
-        AnimatedVisibility(
-            visible = navVisible,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn(animationSpec = tween(160)) + slideInVertically(initialOffsetY = { it / 2 }),
-            exit = fadeOut(animationSpec = tween(120)) + slideOutVertically(targetOffsetY = { it })
-        ) {
-            CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
-                NavDock(
-                    onSheets = onOpenSheets,
-                    onSettings = onOpenSettings,
-                    modifier = Modifier
-                )
-            }
+        // Keep primary navigation discoverable while scrolling; list content already reserves
+        // space at the bottom so the dock does not cover the final rows.
+        CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
+            NavDock(
+                onSheets = onOpenSheets,
+                onSettings = onOpenSettings,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
     if (showModelCodes) ModelCodesSheet(vm) { showModelCodes = false }
@@ -433,7 +418,7 @@ private fun DupAlert(count: Int, onClick: () -> Unit) {
                 .lift(Radius)
                 .clip(Radius)
                 .background(c.surface)
-                .clickable(onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -507,7 +492,7 @@ private fun SmallTile(num: String, label: String, bg: androidx.compose.ui.graphi
             .then(if (raised) Modifier.lift(Radius) else Modifier)
             .clip(Radius)
             .background(bg)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {

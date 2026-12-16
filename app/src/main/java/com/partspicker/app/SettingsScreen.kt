@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -203,7 +204,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     val validRows = rows.filter { it.partNumber.isNotBlank() }
 
     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RadiusXl).background(c.surface).lift(RadiusXl)) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 18.dp, vertical = 16.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onToggle).padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("AI Import", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
@@ -425,10 +426,10 @@ private fun SwapButton(onClick: () -> Unit, background: Color, size: Dp = 40.dp)
     val c = LocalAppColors.current
     Box(
         Modifier
-            .size(size)
+            .size(size.coerceAtLeast(48.dp))
             .clip(CircleShape)
             .background(background)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text("⇄", color = c.accent, fontSize = 18.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
@@ -455,7 +456,8 @@ private fun CollapsibleCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggle)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onToggle)
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween

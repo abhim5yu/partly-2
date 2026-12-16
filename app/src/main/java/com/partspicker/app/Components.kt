@@ -129,7 +129,7 @@ fun PillButton(
     val fg = if (enabled) content else c.muted
     Box(
         modifier
-            .height(height)
+            .heightIn(min = height.coerceAtLeast(48.dp))
             .defaultMinSize(minWidth = 52.dp)
             .clip(PillShape)
             .background(bg)
@@ -137,7 +137,15 @@ fun PillButton(
             .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = fg, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(
+            text,
+            color = fg,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -209,16 +217,17 @@ fun PillField(
     focusRequester: FocusRequester? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
     horizontalPadding: Dp = 20.dp,
-    leading: (@Composable () -> Unit)? = null
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     val c = LocalAppColors.current
     var mod = modifier
-        .then(if (singleLine) Modifier.height(height) else Modifier.heightIn(min = height))
+        .heightIn(min = height.coerceAtLeast(48.dp))
         .clip(shape)
         .background(background)
     if (focusRequester != null) mod = mod.focusRequester(focusRequester)
     if (onFocusChange != null) mod = mod.onFocusChanged { onFocusChange(it.isFocused) }
-    mod = mod.semantics { if (value.isEmpty()) contentDescription = placeholder }
+    mod = mod.semantics { contentDescription = placeholder }
 
     BasicTextField(
         value = value,
@@ -248,7 +257,10 @@ fun PillField(
         ),
         decorationBox = { inner ->
             Row(
-                if (singleLine) Modifier.fillMaxSize().padding(horizontal = horizontalPadding)
+                if (singleLine) Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = height.coerceAtLeast(48.dp))
+                    .padding(horizontal = horizontalPadding)
                 else Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 14.dp),
                 verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
             ) {
@@ -271,6 +283,10 @@ fun PillField(
                         )
                     }
                     inner()
+                }
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailing()
                 }
             }
         }

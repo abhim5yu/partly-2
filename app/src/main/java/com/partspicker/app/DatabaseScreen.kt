@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,8 +60,9 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 "Back",
                 Modifier
                     .clip(PillShape)
-                    .clickable(onClick = onBack)
-                    .padding(end = 18.dp, top = 8.dp, bottom = 8.dp),
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onBack)
+                    .padding(horizontal = 10.dp),
                 color = c.accent,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
@@ -77,8 +79,9 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 "Scan",
                 Modifier
                     .clip(PillShape)
-                    .clickable(onClick = onScan)
-                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onScan)
+                    .padding(horizontal = 10.dp),
                 color = c.accent,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold

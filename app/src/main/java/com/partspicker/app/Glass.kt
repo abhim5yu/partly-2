@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -433,8 +435,8 @@ fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier:
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(PillShape)
             .background(Color.White.copy(alpha = glow * (if (dark) 0.16f else 0.55f)))
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .height((40f + 16f * style.compact).dp)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .height(maxOf(48f, 40f + 16f * style.compact).dp)
             .padding(start = (8f + 16f * style.compact).dp, end = (12f + 16f * style.compact).dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy((4f + 12f * style.spacing).dp)
@@ -481,10 +483,10 @@ private fun PresetChip(label: String, onClick: () -> Unit, modifier: Modifier = 
     val c = LocalAppColors.current
     Box(
         modifier
-            .height(40.dp)
+            .heightIn(min = 48.dp)
             .clip(PillShape)
             .background(c.surface2)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -499,7 +501,8 @@ private fun GlassGroup(title: String, content: @Composable () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable { open = !open }
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { open = !open }
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
