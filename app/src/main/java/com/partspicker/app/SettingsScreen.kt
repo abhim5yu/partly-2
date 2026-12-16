@@ -402,7 +402,7 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
         val content = line.trim().trim('|').trim()
         val delimiter = when {
             content.contains('|') -> '|'
-            content.contains('\\t') -> '\\t'
+            content.contains('\t') -> '\t'
             else -> return@mapNotNull null
         }
         val fields = content.split(delimiter, limit = 3).map { it.trim() }
