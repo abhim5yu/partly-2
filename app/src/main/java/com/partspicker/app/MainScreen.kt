@@ -38,7 +38,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.HorizontalDivider
@@ -320,7 +319,6 @@ fun MainScreen(
             NavDock(
                 onSheets = onOpenSheets,
                 onSettings = onOpenSettings,
-                onDatabase = onOpenDatabase,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
@@ -376,12 +374,11 @@ private fun SectionHeaderRow(sectionKey: String) {
     }
 }
 
-/** Floating glass nav: exactly two buttons — Sheets and Settings. */
+/** Floating glass nav for Sheets and Settings; inventory tools are opened from the home dashboard. */
 @Composable
-fun NavDock(onSheets: () -> Unit, onSettings: () -> Unit, onDatabase: () -> Unit, modifier: Modifier = Modifier) {
+fun NavDock(onSheets: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     GlassPill(modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            GlassButton("Database", Icons.Filled.Search, onDatabase)
             GlassButton("Sheets", Icons.Filled.TableChart, onSheets)
             GlassButton("Settings", Icons.Filled.Settings, onSettings)
         }
