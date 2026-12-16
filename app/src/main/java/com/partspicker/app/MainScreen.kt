@@ -256,7 +256,6 @@ fun MainScreen(
                 }
 
                 item(key = "entry") { EntryCard(vm, partFocus) }
-                item(key = "part-number-guide") { PartNumberGuide() }
             }
 
             item(key = "count") {
@@ -270,15 +269,6 @@ fun MainScreen(
             }
 
             item(key = "thead") { TableHeader(tableScrollState) }
-            item(key = "table-hint") {
-                Text(
-                    "Swipe sideways to see part name and model. Tap a row to view its location.",
-                    Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
-                    color = c.muted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
 
             if (sections.isEmpty()) {
                 item(key = "empty") {
