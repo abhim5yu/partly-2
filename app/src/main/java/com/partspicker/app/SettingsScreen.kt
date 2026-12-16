@@ -89,17 +89,17 @@ fun SettingsScreen(
             contentPadding = PaddingValues(bottom = 150.dp)
         ) {
             item {
-                Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 30.dp, bottom = 6.dp)) {
+                Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 4.dp)) {
                     Eyebrow("Preferences", Modifier.padding(bottom = 10.dp))
                     Text(
                         "Settings",
-                        color = c.text, fontSize = 44.sp, lineHeight = 44.sp,
+                        color = c.text, fontSize = 40.sp, lineHeight = 40.sp,
                         fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp
                     )
                 }
             }
 
-            item { SettingsLabel("Appearance", first = true) }
+            item { SettingsLabel("Appearance", first = true, compact = true) }
             item {
                 Row(
                     Modifier
@@ -132,7 +132,7 @@ fun SettingsScreen(
                 }
             }
 
-            item { SettingsLabel("Navigation bar") }
+            item { SettingsLabel("Navigation bar", compact = true) }
             item {
                 NavGlassCard(
                     transparency = vm.navTransparency,
@@ -141,10 +141,10 @@ fun SettingsScreen(
                 )
             }
 
-            item { SettingsLabel("AI Import") }
+            item { SettingsLabel("AI Import", compact = true) }
             item { AiImportCard(vm, open = aiImportOpen, onToggle = { aiImportOpen = !aiImportOpen }) }
 
-            item { SettingsLabel("Backup & restore") }
+            item { SettingsLabel("Backup & restore", compact = true) }
             item {
                 CollapsibleCard(title = "Export or restore a backup", open = backupOpen, onToggle = { backupOpen = !backupOpen }) {
                     Text(
@@ -159,7 +159,7 @@ fun SettingsScreen(
                 }
             }
 
-            item { SettingsLabel("About") }
+            item { SettingsLabel("About", compact = true) }
             item { AboutCard() }
         }
         }
@@ -380,8 +380,8 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
 }
 
 @Composable
-private fun SettingsLabel(text: String, first: Boolean = false) {
-    SectionLabel(text, Modifier.padding(start = 22.dp, end = 22.dp, top = if (first) 8.dp else 28.dp, bottom = 10.dp))
+private fun SettingsLabel(text: String, first: Boolean = false, compact: Boolean = false) {
+    SectionLabel(text, Modifier.padding(start = 22.dp, end = 22.dp, top = when { first -> 6.dp; compact -> 20.dp; else -> 28.dp }, bottom = 8.dp))
 }
 
 /** Small round button with a ⇄ arrow, used to swap the code and model values. */
