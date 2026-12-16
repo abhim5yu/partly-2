@@ -134,6 +134,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                 if (vm.locations.isEmpty()) Text("No locations saved yet.", Modifier.padding(horizontal = 22.dp), color = c.muted, fontSize = 14.sp)
                 groups.forEach { (name, items) ->
                     val expanded = openGroups[name] ?: false
+                    var confirmRangeDelete by remember(name) { mutableStateOf(false) }
                     Row(
                         Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()
                             .clip(RoundedCornerShape(22.dp)).background(c.surface)
@@ -144,9 +145,30 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                         Text(if (expanded) "−" else "+", color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(name, Modifier.weight(1f).padding(start = 12.dp), color = c.text, fontWeight = FontWeight.ExtraBold)
                         Text("(${items.size})", color = c.muted)
+                        Text(
+                            "Delete",
+                            Modifier.padding(start = 12.dp).clip(CircleShape)
+                                .clickable { confirmRangeDelete = true }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            color = c.error,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
+                    if (confirmRangeDelete) AlertDialog(
+                        onDismissRequest = { confirmRangeDelete = false },
+                        title = { Text("Delete this entire range?") },
+                        text = { Text("This removes all ${items.size} saved locations in “$name”. Parts assigned to these locations are not deleted; their location text remains in the inventory.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmRangeDelete = false
+                                vm.deleteLocationGroup(name)
+                                openGroups.remove(name)
+                            }) { Text("Delete range") }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmRangeDelete = false }) { Text("Cancel") } }
+                    )
                     if (expanded) items.forEach { loc ->
-                        var confirm by remember(loc.id) { mutableStateOf(false) }
                         Row(
                             Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp)).background(c.surface2)
@@ -154,15 +176,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(loc.value, Modifier.weight(1f), color = c.text, fontWeight = FontWeight.SemiBold)
-                            IconBtn(Icons.Filled.Close, "Delete location", { confirm = true }, tint = c.error)
                         }
-                        if (confirm) AlertDialog(
-                            onDismissRequest = { confirm = false },
-                            title = { Text("Remove ${loc.value}?") },
-                            text = { Text("This removes the saved location from the list. Parts assigned to it are not deleted.") },
-                            confirmButton = { TextButton(onClick = { confirm = false; vm.deleteLocation(loc.id) }) { Text("Remove") } },
-                            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
-                        )
                     }
                 }
             }
