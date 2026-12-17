@@ -632,24 +632,36 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                     PresetFilterChip(filter, category == filter) { category = filter }
                 }
             }
-            presetColumns.forEach { column ->
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(presetScroll),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    column.forEach { preset ->
-                        PresetChip(
-                            preset = preset,
-                            selected = selectedName == preset.name,
-                            onClick = {
-                                GlassStyleStore.style = preset.style
-                                onChange(preset.transparency)
-                                onChangeFinished()
-                            }
-                        )
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(presetScroll),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                presetColumns.forEach { column ->
+                    Column(
+                        Modifier.size(width = 174.dp, height = 100.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        column.forEach { preset ->
+                            PresetChip(
+                                preset = preset,
+                                selected = selectedName == preset.name,
+                                onClick = {
+                                    GlassStyleStore.style = preset.style
+                                    onChange(preset.transparency)
+                                    onChangeFinished()
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
+            Text(
+                "Swipe sideways to explore · tap a preset to apply",
+                color = c.muted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
