@@ -368,13 +368,24 @@ fun GlassPill(
         )
     )
 
+    val activePreset = NAV_PRESETS.firstOrNull { it.style == style }?.name
+    val neon = activePreset == "Neon Glow"
+    val oled = activePreset == "OLED Obsidian"
+    val matte = activePreset == "Solid Matte"
+    val brutal = activePreset == "Neo-Brutalist"
+    val solidFill = when {
+        neon -> Color(0xFF141210)
+        oled -> Color.Black
+        matte -> Color(0xFF24211E)
+        else -> null
+    }
     val backdrop = LocalGlassBackdrop.current
-    val glassFill: Modifier =
-        if (backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val glassFill: Modifier = when {
+        solidFill != null || brutal -> Modifier.background(solidFill ?: fallbackFill)
+        backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
             Modifier.refractiveBackdrop(backdrop, style, fallbackFill, veil)
-        } else {
-            Modifier.background(fallbackFill)
-        }
+        else -> Modifier.background(fallbackFill)
+    }
 
     var touch by remember { mutableStateOf<Offset?>(null) }
     val shimmerMod: Modifier = if (style.shimmer) {
@@ -408,10 +419,33 @@ fun GlassPill(
     Box(
         modifier
             .then(if (applyMargin) Modifier.padding(bottom = (style.margin * 40f).dp) else Modifier)
-            .lift(shape, (style.shadow * 24f).dp)
+            .then(
+                if (neon) Modifier.drawBehind {
+                    drawRoundRect(
+                        color = Color(0x55FF6B35),
+                        topLeft = Offset(-3.dp.toPx(), 3.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(size.width + 6.dp.toPx(), size.height + 7.dp.toPx()),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+                    )
+                } else if (brutal) Modifier.drawBehind {
+                    drawRoundRect(
+                        color = Color(0x99000000),
+                        topLeft = Offset(4.dp.toPx(), 4.dp.toPx()),
+                        size = size,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(if (style.radius < 0.5f) 8.dp.toPx() else size.height / 2f)
+                    )
+                } else Modifier.lift(shape, (style.shadow * 24f).dp)
+            )
             .clip(shape)
             .then(glassFill)
-            .then(if (ba > 0.01f) Modifier.border(1.dp, rim, shape) else Modifier)
+            .then(
+                when {
+                    neon -> Modifier.border(1.5.dp, Color(0xFFFF6B35), shape)
+                    brutal -> Modifier.border(2.dp, c.text, shape)
+                    ba > 0.01f -> Modifier.border(1.dp, rim, shape)
+                    else -> Modifier
+                }
+            )
             .then(shimmerMod)
             .padding(5.dp)
     ) {
@@ -423,7 +457,7 @@ fun GlassPill(
 
 /** A button inside a [GlassPill]: springs down and lights up while pressed. */
 @Composable
-fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, active: Boolean = false) {
+fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, active: Boolean = false, showLabel: Boolean = true) {
     val c = LocalAppColors.current
     val style = glassStyle()
     val dark = c.bg.luminance() < 0.5f
@@ -450,8 +484,8 @@ fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy((4f + 12f * style.spacing).dp)
     ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-        Text(label, color = content, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Icon(icon, contentDescription = label, tint = content, modifier = Modifier.size(20.dp))
+        if (showLabel) Text(label, color = content, fontWeight = FontWeight.Bold, fontSize = 16.sp)
     }
 }
 
@@ -591,9 +625,21 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
             Box(Modifier.fillMaxSize().glassBackdropSource(backdrop)) { PreviewWallpaper(wall) }
             CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
                 GlassPill(transparency = transparency, applyMargin = false) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        GlassButton("Sheets", Icons.Filled.TableChart, {}, active = true)
-                        GlassButton("Settings", Icons.Filled.Settings, {})
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val minimalDock = selectedName == "Minimal Dock"
+                        GlassButton("Sheets", Icons.Filled.TableChart, {}, active = true, showLabel = !minimalDock)
+                        GlassButton("Settings", Icons.Filled.Settings, {}, showLabel = !minimalDock)
+                        if (selectedName == "Split Action") {
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape)
+                                    .background(c.accent)
+                                    .clickable(role = Role.Button) {}
+                                    .border(1.dp, Color.White.copy(alpha = 0.75f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("+", color = c.onAccent, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
@@ -632,14 +678,14 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                     PresetFilterChip(filter, category == filter) { category = filter }
                 }
             }
-            Column(
-                Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 presetRows.forEach { rowPresets ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        Modifier.width(174.dp).padding(horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowPresets.forEach { preset ->
                             PresetChip(
@@ -649,18 +695,15 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                                     GlassStyleStore.style = preset.style
                                     onChange(preset.transparency)
                                     onChangeFinished()
-                                },
-                                modifier = Modifier.weight(1f)
+                                }
                             )
                         }
-                        if (rowPresets.size == 1) {
-                            Box(Modifier.weight(1f))
-                        }
+                        if (rowPresets.size == 1) Box(Modifier.height(46.dp))
                     }
                 }
             }
             Text(
-                "Tap any card to apply its navigation style",
+                "Swipe sideways to explore · tap a preset to apply",
                 color = c.muted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium
