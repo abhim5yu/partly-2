@@ -562,7 +562,6 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
     var wall by remember { mutableIntStateOf(0) }
     var category by remember { mutableStateOf("All") }
     val backdrop = rememberGlassBackdrop()
-    val presetScroll = rememberScrollState()
 
     LaunchedEffect(style) {
         delay(400)
@@ -572,7 +571,7 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
     val filtered = remember(category) {
         if (category == "All") NAV_PRESETS else NAV_PRESETS.filter { it.category == category }
     }
-    val presetColumns = filtered.chunked(2)
+    val presetRows = filtered.chunked(2)
     val selectedName = NAV_PRESETS.firstOrNull {
         it.style == style && it.transparency == transparency
     }?.name
@@ -633,16 +632,16 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                     PresetFilterChip(filter, category == filter) { category = filter }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(presetScroll),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                presetColumns.forEach { column ->
-                    Column(
-                        Modifier.size(width = 174.dp, height = 100.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                presetRows.forEach { rowPresets ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        column.forEach { preset ->
+                        rowPresets.forEach { preset ->
                             PresetChip(
                                 preset = preset,
                                 selected = selectedName == preset.name,
@@ -654,11 +653,14 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                        if (rowPresets.size == 1) {
+                            Box(Modifier.weight(1f))
+                        }
                     }
                 }
             }
             Text(
-                "Swipe sideways to explore · tap a preset to apply",
+                "Tap any card to apply its navigation style",
                 color = c.muted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium
