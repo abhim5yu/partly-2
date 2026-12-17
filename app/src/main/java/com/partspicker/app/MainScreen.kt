@@ -392,10 +392,11 @@ private fun SectionHeaderRow(sectionKey: String) {
 /** Floating glass nav for Sheets and Settings; inventory tools are opened from the home dashboard. */
 @Composable
 fun NavDock(onSheets: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+    val minimalDock = isMinimalDockPreset()
     GlassPill(modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            GlassButton("Sheets", Icons.Filled.TableChart, onSheets)
-            GlassButton("Settings", Icons.Filled.Settings, onSettings)
+            GlassButton("Sheets", Icons.Filled.TableChart, onSheets, showLabel = !minimalDock)
+            GlassButton("Settings", Icons.Filled.Settings, onSettings, showLabel = !minimalDock)
         }
     }
 }
