@@ -612,9 +612,10 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
             )
             swatches.forEachIndexed { i, b ->
                 Box(
-                    Modifier.size(26.dp).clip(CircleShape).background(b)
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .clickable(role = Role.Button) { wall = i }
+                        .padding(7.dp).clip(CircleShape).background(b)
                         .border(if (wall == i) 2.dp else 1.dp, if (wall == i) c.accent else c.line, CircleShape)
-                        .clickable { wall = i }
                 )
             }
         }
