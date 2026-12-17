@@ -555,6 +555,10 @@ private val NAV_PRESETS = listOf(
     NavPreset("Full-Width Docked", "Layout", 0.44f, GlassStyle(blur = 0.36f, radius = 0.36f, borderOpacity = 0.52f, shadow = 0.42f, tint = 0.02f, grain = 0f, refraction = 0.20f, specular = 0.38f, thickness = 0.14f, chromatic = 0.08f, compact = 0.34f, margin = 0f, spacing = 0.60f, activeTabStyle = 0.68f))
 )
 
+/** True when the selected navigation preset uses the compact icon-only dock. */
+fun isMinimalDockPreset(): Boolean =
+    NAV_PRESETS.firstOrNull { it.style == GlassStyleStore.style }?.name == "Minimal Dock"
+
 @Composable
 private fun PresetChip(preset: NavPreset, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
@@ -679,7 +683,7 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                 }
             }
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 presetRows.forEach { rowPresets ->
