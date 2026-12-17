@@ -10,6 +10,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -99,7 +101,8 @@ data class GlassStyle(
     val compact: Float = 0.5f,       // button height / padding
     val margin: Float = 0f,          // extra bottom offset, 0..40 dp
     val spacing: Float = 0.5f,       // gap between icon and label
-    val shimmer: Boolean = false     // light flare follows the finger
+    val shimmer: Boolean = false,    // light flare follows the finger
+    val activeTabStyle: Float = 0.5f  // strength of the selected navigation item treatment
 )
 
 object GlassStyleStore {
@@ -126,7 +129,8 @@ object GlassStyleStore {
             compact = p.getFloat("compact", d.compact),
             margin = p.getFloat("margin", d.margin),
             spacing = p.getFloat("spacing", d.spacing),
-            shimmer = p.getBoolean("shimmer", d.shimmer)
+            shimmer = p.getBoolean("shimmer", d.shimmer),
+            activeTabStyle = p.getFloat("activeTabStyle", d.activeTabStyle)
         )
     }
 
@@ -147,6 +151,7 @@ object GlassStyleStore {
             .putFloat("margin", s.margin)
             .putFloat("spacing", s.spacing)
             .putBoolean("shimmer", s.shimmer)
+            .putFloat("activeTabStyle", s.activeTabStyle)
             .apply()
     }
 }
@@ -417,7 +422,7 @@ fun GlassPill(
 
 /** A button inside a [GlassPill]: springs down and lights up while pressed. */
 @Composable
-fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, active: Boolean = false) {
     val c = LocalAppColors.current
     val style = glassStyle()
     val dark = c.bg.luminance() < 0.5f
@@ -434,7 +439,10 @@ fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier:
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(PillShape)
-            .background(Color.White.copy(alpha = glow * (if (dark) 0.16f else 0.55f)))
+            .background(
+                Color.White.copy(alpha = if (active) (0.10f + style.activeTabStyle * 0.24f) else glow * (if (dark) 0.16f else 0.55f)),
+                PillShape
+            )
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
             .height(maxOf(48f, 40f + 16f * style.compact).dp)
             .padding(start = (8f + 16f * style.compact).dp, end = (12f + 16f * style.compact).dp),
@@ -478,108 +486,106 @@ private fun PreviewWallpaper(index: Int) {
     }
 }
 
-@Composable
-private fun PresetChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = LocalAppColors.current
-    Box(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(PillShape)
-            .background(c.surface2)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    }
-}
+private data class NavPreset(
+    val name: String,
+    val category: String,
+    val transparency: Float,
+    val style: GlassStyle
+)
+
+private val NAV_PRESETS = listOf(
+    NavPreset("Clear", "Glass", 0.94f, GlassStyle(blur = 0f, radius = 1f, borderOpacity = 0.82f, shadow = 0.30f, refraction = 0.72f, specular = 0.72f, thickness = 0.12f, chromatic = 0.25f, compact = 0.55f, margin = 0.10f, spacing = 0.48f, activeTabStyle = 0.42f)),
+    NavPreset("Frosted", "Glass", 0.58f, GlassStyle(blur = 0.48f, radius = 1f, borderOpacity = 0.90f, shadow = 0.48f, tint = 0.18f, grain = 0.10f, refraction = 0.34f, specular = 0.62f, thickness = 0.28f, chromatic = 0.10f, compact = 0.52f, margin = 0.12f, spacing = 0.50f, activeTabStyle = 0.58f)),
+    NavPreset("Smoked", "Glass", 0.42f, GlassStyle(blur = 0.38f, radius = 1f, borderOpacity = 0.68f, shadow = 0.62f, tint = -0.62f, grain = 0.18f, refraction = 0.48f, specular = 0.48f, thickness = 0.52f, chromatic = 0.16f, compact = 0.50f, margin = 0.14f, spacing = 0.48f, activeTabStyle = 0.72f)),
+    NavPreset("Liquid Glass", "Glass", 0.76f, GlassStyle(blur = 0.22f, radius = 1f, borderOpacity = 1f, shadow = 0.46f, tint = 0.08f, grain = 0.04f, refraction = 0.94f, specular = 1f, thickness = 0.22f, chromatic = 0.72f, compact = 0.58f, margin = 0.08f, spacing = 0.58f, shimmer = true, activeTabStyle = 0.80f)),
+    NavPreset("Aurora Tint", "Ambient", 0.70f, GlassStyle(blur = 0.58f, radius = 1f, borderOpacity = 0.76f, shadow = 0.52f, tint = 0.36f, grain = 0.16f, refraction = 0.42f, specular = 0.82f, thickness = 0.18f, chromatic = 0.58f, compact = 0.54f, margin = 0.12f, spacing = 0.52f, shimmer = true, activeTabStyle = 0.86f)),
+    NavPreset("Acrylic Noise", "Glass", 0.66f, GlassStyle(blur = 0.62f, radius = 0.88f, borderOpacity = 0.82f, shadow = 0.44f, tint = 0.10f, grain = 0.88f, refraction = 0.26f, specular = 0.58f, thickness = 0.24f, chromatic = 0.18f, compact = 0.48f, margin = 0.10f, spacing = 0.48f, activeTabStyle = 0.52f)),
+    NavPreset("Prism Edge", "Glass", 0.72f, GlassStyle(blur = 0.30f, radius = 1f, borderOpacity = 1f, shadow = 0.50f, tint = 0.02f, grain = 0.06f, refraction = 0.86f, specular = 1f, thickness = 0.34f, chromatic = 1f, compact = 0.56f, margin = 0.10f, spacing = 0.54f, activeTabStyle = 0.92f)),
+    NavPreset("Solid Matte", "Solid", 0.08f, GlassStyle(blur = 0f, radius = 0.78f, borderOpacity = 0.22f, shadow = 0.24f, tint = -0.12f, grain = 0f, refraction = 0f, specular = 0.08f, thickness = 0.08f, chromatic = 0f, compact = 0.48f, margin = 0.08f, spacing = 0.48f, activeTabStyle = 0.36f)),
+    NavPreset("OLED Obsidian", "Solid", 0.02f, GlassStyle(blur = 0f, radius = 1f, borderOpacity = 0.34f, shadow = 0.16f, tint = -0.92f, grain = 0f, refraction = 0f, specular = 0.04f, thickness = 0.12f, chromatic = 0f, compact = 0.50f, margin = 0.06f, spacing = 0.50f, activeTabStyle = 0.90f)),
+    NavPreset("Neomorphic", "Solid", 0.04f, GlassStyle(blur = 0f, radius = 0.92f, borderOpacity = 0.12f, shadow = 0.88f, tint = 0.22f, grain = 0f, refraction = 0f, specular = 0.20f, thickness = 0.52f, chromatic = 0f, compact = 0.52f, margin = 0.10f, spacing = 0.54f, activeTabStyle = 0.46f)),
+    NavPreset("Neo-Brutalist", "Solid", 0f, GlassStyle(blur = 0f, radius = 0.18f, borderOpacity = 1f, shadow = 0.90f, tint = -0.04f, grain = 0f, refraction = 0f, specular = 0.10f, thickness = 0f, chromatic = 0f, compact = 0.42f, margin = 0.06f, spacing = 0.44f, activeTabStyle = 1f)),
+    NavPreset("Ceramic", "Solid", 0.12f, GlassStyle(blur = 0f, radius = 0.82f, borderOpacity = 0.48f, shadow = 0.42f, tint = 0.28f, grain = 0.02f, refraction = 0f, specular = 0.48f, thickness = 0.24f, chromatic = 0f, compact = 0.58f, margin = 0.12f, spacing = 0.52f, activeTabStyle = 0.54f)),
+    NavPreset("Paper", "Solid", 0.18f, GlassStyle(blur = 0f, radius = 0.62f, borderOpacity = 0.26f, shadow = 0.18f, tint = 0.52f, grain = 0.20f, refraction = 0f, specular = 0.10f, thickness = 0.06f, chromatic = 0f, compact = 0.46f, margin = 0.08f, spacing = 0.44f, activeTabStyle = 0.28f)),
+    NavPreset("Brushed Metal", "Solid", 0.20f, GlassStyle(blur = 0f, radius = 0.72f, borderOpacity = 0.72f, shadow = 0.38f, tint = -0.18f, grain = 0.48f, refraction = 0.08f, specular = 0.78f, thickness = 0.42f, chromatic = 0.10f, compact = 0.50f, margin = 0.10f, spacing = 0.50f, activeTabStyle = 0.66f)),
+    NavPreset("Leather", "Solid", 0.14f, GlassStyle(blur = 0f, radius = 0.72f, borderOpacity = 0.38f, shadow = 0.60f, tint = -0.32f, grain = 0.72f, refraction = 0f, specular = 0.12f, thickness = 0.24f, chromatic = 0f, compact = 0.52f, margin = 0.10f, spacing = 0.52f, activeTabStyle = 0.42f)),
+    NavPreset("Neon Glow", "Ambient", 0.56f, GlassStyle(blur = 0.22f, radius = 1f, borderOpacity = 1f, shadow = 1f, tint = -0.34f, grain = 0.08f, refraction = 0.18f, specular = 1f, thickness = 0.08f, chromatic = 0.82f, compact = 0.54f, margin = 0.12f, spacing = 0.56f, shimmer = true, activeTabStyle = 1f)),
+    NavPreset("Spotlight", "Ambient", 0.64f, GlassStyle(blur = 0.34f, radius = 1f, borderOpacity = 0.84f, shadow = 0.74f, tint = 0.08f, grain = 0.02f, refraction = 0.36f, specular = 0.92f, thickness = 0.18f, chromatic = 0.28f, compact = 0.54f, margin = 0.10f, spacing = 0.52f, shimmer = true, activeTabStyle = 0.94f)),
+    NavPreset("Pulse Dot", "Ambient", 0.50f, GlassStyle(blur = 0.20f, radius = 1f, borderOpacity = 0.72f, shadow = 0.46f, tint = 0.02f, grain = 0f, refraction = 0.20f, specular = 0.54f, thickness = 0.10f, chromatic = 0.16f, compact = 0.44f, margin = 0.08f, spacing = 0.42f, activeTabStyle = 1f)),
+    NavPreset("Outline", "Solid", 0.92f, GlassStyle(blur = 0f, radius = 0.82f, borderOpacity = 1f, shadow = 0.12f, tint = 0f, grain = 0f, refraction = 0f, specular = 0.18f, thickness = 0f, chromatic = 0f, compact = 0.48f, margin = 0.08f, spacing = 0.48f, activeTabStyle = 0.76f)),
+    NavPreset("Minimal Dock", "Layout", 0.70f, GlassStyle(blur = 0.08f, radius = 1f, borderOpacity = 0.18f, shadow = 0.20f, tint = 0f, grain = 0f, refraction = 0.12f, specular = 0.18f, thickness = 0.04f, chromatic = 0f, compact = 0.20f, margin = 0.34f, spacing = 0.22f, activeTabStyle = 0.26f)),
+    NavPreset("Split Action", "Layout", 0.62f, GlassStyle(blur = 0.28f, radius = 0.82f, borderOpacity = 0.62f, shadow = 0.48f, tint = 0.08f, grain = 0.04f, refraction = 0.28f, specular = 0.52f, thickness = 0.18f, chromatic = 0.12f, compact = 0.40f, margin = 0.18f, spacing = 0.86f, activeTabStyle = 0.72f)),
+    NavPreset("Scroll-Shrink", "Layout", 0.66f, GlassStyle(blur = 0.24f, radius = 1f, borderOpacity = 0.72f, shadow = 0.38f, tint = 0.04f, grain = 0f, refraction = 0.24f, specular = 0.44f, thickness = 0.12f, chromatic = 0.10f, compact = 0.12f, margin = 0.22f, spacing = 0.34f, activeTabStyle = 0.62f)),
+    NavPreset("Expanding Pill", "Layout", 0.74f, GlassStyle(blur = 0.32f, radius = 1f, borderOpacity = 0.90f, shadow = 0.52f, tint = 0.12f, grain = 0.02f, refraction = 0.46f, specular = 0.68f, thickness = 0.18f, chromatic = 0.22f, compact = 0.86f, margin = 0.12f, spacing = 0.78f, shimmer = true, activeTabStyle = 0.88f)),
+    NavPreset("Full-Width Docked", "Layout", 0.44f, GlassStyle(blur = 0.36f, radius = 0.36f, borderOpacity = 0.52f, shadow = 0.42f, tint = 0.02f, grain = 0f, refraction = 0.20f, specular = 0.38f, thickness = 0.14f, chromatic = 0.08f, compact = 0.34f, margin = 0f, spacing = 0.60f, activeTabStyle = 0.68f))
+)
 
 @Composable
-private fun GlassGroup(title: String, content: @Composable () -> Unit) {
-    val c = LocalAppColors.current
-    var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(Radius).background(c.surface2)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button) { open = !open }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(title, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-            Box(
-                Modifier.size(26.dp).clip(CircleShape).background(if (open) c.accent else c.surface),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    if (open) "–" else "+",
-                    color = if (open) c.onAccent else c.muted,
-                    fontSize = 16.sp, lineHeight = 16.sp
-                )
-            }
-        }
-        if (open) {
-            Column(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun StyleSlider(
-    label: String,
-    valueText: String,
-    value: Float,
-    onChange: (Float) -> Unit,
-    range: ClosedFloatingPointRange<Float> = 0f..1f
+private fun PresetChip(
+    preset: NavPreset,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val c = LocalAppColors.current
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(valueText, color = c.muted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = range,
-            colors = SliderDefaults.colors(
-                thumbColor = c.accent,
-                activeTrackColor = c.accent,
-                inactiveTrackColor = c.surface
-            )
-        )
+    Row(
+        modifier
+            .heightIn(min = 42.dp)
+            .clip(PillShape)
+            .background(if (selected) c.accent.copy(alpha = 0.16f) else c.surface2)
+            .then(if (selected) Modifier.border(1.dp, c.accent, PillShape) else Modifier.border(1.dp, c.line, PillShape))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
+        Text(preset.name, color = if (selected) c.accent else c.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun PresetFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    Box(
+        Modifier
+            .heightIn(min = 34.dp)
+            .clip(PillShape)
+            .background(if (selected) c.accent.copy(alpha = 0.14f) else c.surface2)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (selected) c.accent else c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 /**
- * Settings card: live preview over switchable wallpapers, quick presets, the transparency
- * slider, and collapsible groups of glass sliders. The preview pill uses the real shader.
+ * Navigation appearance presets. Each selection applies the complete saved glass, opacity,
+ * edge-lighting, spacing, sizing, and selected-item treatment in one tap.
  */
 @Composable
 fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinished: () -> Unit) {
     val c = LocalAppColors.current
     val ctx = LocalContext.current
     val style = glassStyle()
-    val set: (GlassStyle) -> Unit = { GlassStyleStore.style = it }
     var wall by remember { mutableIntStateOf(0) }
+    var category by remember { mutableStateOf("All") }
     val backdrop = rememberGlassBackdrop()
+    val horizontal = rememberScrollState()
 
-    // Save shortly after the last change instead of on every slider tick.
     LaunchedEffect(style) {
         delay(400)
         GlassStyleStore.save(ctx)
     }
 
-    val preset: (GlassStyle, Float) -> Unit = { s, tr ->
-        set(s)
-        onChange(tr)
-        onChangeFinished()
+    val filtered = remember(category) {
+        if (category == "All") NAV_PRESETS else NAV_PRESETS.filter { it.category == category }
     }
+    val rows = filtered.chunked(12)
+    val selectedName = NAV_PRESETS.firstOrNull {
+        it.style == style && it.transparency == transparency
+    }?.name
 
     Column(
         Modifier
@@ -591,23 +597,18 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // live preview
-        Box(
-            Modifier.fillMaxWidth().height(76.dp).clip(Radius),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(Modifier.fillMaxWidth().height(76.dp).clip(Radius), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxSize().glassBackdropSource(backdrop)) { PreviewWallpaper(wall) }
             CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
                 GlassPill(transparency = transparency, applyMargin = false) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        GlassButton("Sheets", Icons.Filled.TableChart, {})
+                        GlassButton("Sheets", Icons.Filled.TableChart, {}, active = true)
                         GlassButton("Settings", Icons.Filled.Settings, {})
                     }
                 }
             }
         }
 
-        // wallpaper swatches
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
@@ -620,87 +621,40 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
             )
             swatches.forEachIndexed { i, b ->
                 Box(
-                    Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(b)
+                    Modifier.size(26.dp).clip(CircleShape).background(b)
                         .border(if (wall == i) 2.dp else 1.dp, if (wall == i) c.accent else c.line, CircleShape)
                         .clickable { wall = i }
                 )
             }
         }
 
-        // presets
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PresetChip("Clear", {
-                preset(
-                    style.copy(
-                        blur = 0f, tint = 0f, grain = 0f, refraction = 0.6f, specular = 0.8f,
-                        thickness = 0.2f, chromatic = 0.4f, borderOpacity = 1f
-                    ), 1f
-                )
-            }, Modifier.weight(1f))
-            PresetChip("Frosted", {
-                preset(
-                    style.copy(
-                        blur = 0.45f, tint = 0.25f, grain = 0.5f, refraction = 0.3f, specular = 0.6f,
-                        thickness = 0.3f, chromatic = 0.1f, borderOpacity = 0.9f
-                    ), 0.55f
-                )
-            }, Modifier.weight(1f))
-            PresetChip("Smoked", {
-                preset(
-                    style.copy(
-                        blur = 0.3f, tint = -0.6f, grain = 0.3f, refraction = 0.5f, specular = 0.5f,
-                        thickness = 0.5f, chromatic = 0.2f, borderOpacity = 0.7f
-                    ), 0.4f
-                )
-            }, Modifier.weight(1f))
-        }
-
-        // base slider (existing)
-        StyleSlider(
-            label = "Transparency",
-            valueText = "${(transparency * 100).toInt()}%",
-            value = transparency,
-            onChange = onChange
-        )
-
-        GlassGroup("Glass") {
-            StyleSlider("Blur (Android 13+)", "${(style.blur * 40).roundToInt()} dp", style.blur, { set(style.copy(blur = it)) })
-            StyleSlider("Refraction (Android 13+)", "${(style.refraction * 100).roundToInt()}%", style.refraction, { set(style.copy(refraction = it)) })
-            StyleSlider("Chromatic aberration", "${(style.chromatic * 100).roundToInt()}%", style.chromatic, { set(style.copy(chromatic = it)) })
-            StyleSlider("Grain", "${(style.grain * 15).roundToInt()}%", style.grain, { set(style.copy(grain = it)) })
-            StyleSlider(
-                "Frost tint",
-                if (style.tint == 0f) "Neutral" else "${(style.tint * 100).roundToInt()}%",
-                style.tint, { set(style.copy(tint = it)) }, -1f..1f
-            )
-        }
-        GlassGroup("Edge & light") {
-            StyleSlider("Corner radius", if (style.radius >= 0.99f) "Pill" else "${(style.radius * 100).roundToInt()}%", style.radius, { set(style.copy(radius = it)) })
-            StyleSlider("Border opacity", "${(style.borderOpacity * 100).roundToInt()}%", style.borderOpacity, { set(style.copy(borderOpacity = it)) })
-            StyleSlider("Specular highlight", "${(style.specular * 100).roundToInt()}%", style.specular, { set(style.copy(specular = it)) })
-            StyleSlider("Thickness (inner shadow)", "${(style.thickness * 100).roundToInt()}%", style.thickness, { set(style.copy(thickness = it)) })
-            StyleSlider("Shadow", "${(style.shadow * 24).roundToInt()} dp", style.shadow, { set(style.copy(shadow = it)) })
-        }
-        GlassGroup("Layout") {
-            StyleSlider("Compactness", "${(40 + 16 * style.compact).roundToInt()} dp", style.compact, { set(style.copy(compact = it)) })
-            StyleSlider("Floating margin", "${(style.margin * 40).roundToInt()} dp", style.margin, { set(style.copy(margin = it)) })
-            StyleSlider("Icon & label spacing", "${(4 + 12 * style.spacing).roundToInt()} dp", style.spacing, { set(style.copy(spacing = it)) })
-        }
-        GlassGroup("Interactive") {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("PRESETS", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp)
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("Touch shimmer", color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Switch(
-                    checked = style.shimmer,
-                    onCheckedChange = { set(style.copy(shimmer = it)) },
-                    colors = SwitchDefaults.colors(checkedTrackColor = c.accent)
-                )
+                listOf("All", "Glass", "Solid", "Ambient", "Layout").forEach { filter ->
+                    PresetFilterChip(filter, category == filter) { category = filter }
+                }
+            }
+            rows.forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(horizontal),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    row.forEach { preset ->
+                        PresetChip(
+                            preset = preset,
+                            selected = selectedName == preset.name,
+                            onClick = {
+                                GlassStyleStore.style = preset.style
+                                onChange(preset.transparency)
+                                onChangeFinished()
+                            }
+                        )
+                    }
+                }
             }
         }
     }
