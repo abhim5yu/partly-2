@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -521,26 +522,18 @@ private val NAV_PRESETS = listOf(
 )
 
 @Composable
-private fun PresetChip(
-    preset: NavPreset,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun PresetChip(preset: NavPreset, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
     Row(
-        modifier
-            .heightIn(min = 42.dp)
-            .clip(PillShape)
-            .background(if (selected) c.accent.copy(alpha = 0.16f) else c.surface2)
-            .then(if (selected) Modifier.border(1.dp, c.accent, PillShape) else Modifier.border(1.dp, c.line, PillShape))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(15.dp))
+            .background(if (selected) c.accent.copy(alpha = 0.13f) else c.surface2)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) c.accent else c.line, RoundedCornerShape(15.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
-        Text(preset.name, color = if (selected) c.accent else c.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) c.accent else c.muted.copy(alpha = 0.55f)))
+        Text(preset.name, modifier = Modifier.weight(1f), color = if (selected) c.accent else c.text, fontSize = 12.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
+        if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", tint = c.accent, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -548,18 +541,15 @@ private fun PresetChip(
 private fun PresetFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Box(
-        Modifier
-            .heightIn(min = 34.dp)
-            .clip(PillShape)
-            .background(if (selected) c.accent.copy(alpha = 0.14f) else c.surface2)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+        Modifier.heightIn(min = 36.dp).clip(PillShape)
+            .background(if (selected) c.accent.copy(alpha = 0.15f) else c.surface2)
+            .border(if (selected) 1.dp else 0.dp, if (selected) c.accent.copy(alpha = 0.65f) else Color.Transparent, PillShape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 13.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (selected) c.accent else c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (selected) c.accent else c.muted, fontSize = 11.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold)
     }
 }
-
 /**
  * Navigation appearance presets. Each selection applies the complete saved glass, opacity,
  * edge-lighting, spacing, sizing, and selected-item treatment in one tap.
@@ -572,7 +562,7 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
     var wall by remember { mutableIntStateOf(0) }
     var category by remember { mutableStateOf("All") }
     val backdrop = rememberGlassBackdrop()
-    val horizontal = rememberScrollState()
+    val presetScroll = rememberScrollState()
 
     LaunchedEffect(style) {
         delay(400)
@@ -582,7 +572,7 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
     val filtered = remember(category) {
         if (category == "All") NAV_PRESETS else NAV_PRESETS.filter { it.category == category }
     }
-    val rows = filtered.chunked(12)
+    val presetColumns = filtered.chunked(2)
     val selectedName = NAV_PRESETS.firstOrNull {
         it.style == style && it.transparency == transparency
     }?.name
@@ -597,7 +587,8 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(Modifier.fillMaxWidth().height(76.dp).clip(Radius), contentAlignment = Alignment.Center) {
+        Text("LIVE PREVIEW", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+        Box(Modifier.fillMaxWidth().height(84.dp).clip(Radius).border(1.dp, c.line.copy(alpha = 0.65f), Radius), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxSize().glassBackdropSource(backdrop)) { PreviewWallpaper(wall) }
             CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
                 GlassPill(transparency = transparency, applyMargin = false) {
@@ -629,7 +620,10 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
         }
 
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("PRESETS", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("PRESETS", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp)
+                Text(filtered.size.toString() + " styles", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -638,12 +632,12 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                     PresetFilterChip(filter, category == filter) { category = filter }
                 }
             }
-            rows.forEach { row ->
+            presetColumns.forEach { column ->
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(horizontal),
+                    Modifier.fillMaxWidth().horizontalScroll(presetScroll),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    row.forEach { preset ->
+                    column.forEach { preset ->
                         PresetChip(
                             preset = preset,
                             selected = selectedName == preset.name,
