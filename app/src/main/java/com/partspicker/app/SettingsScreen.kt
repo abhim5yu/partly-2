@@ -87,7 +87,7 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(bottom = 150.dp)
+            contentPadding = PaddingValues(bottom = 184.dp)
         ) {
             item {
                 Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 4.dp)) {
