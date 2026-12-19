@@ -37,6 +37,7 @@ jobs:
           gradle-version: 8.13
 
       - name: Validate release version
+        id: release_meta
         run: |
           set -euo pipefail
           [[ "$VERSION_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || {
@@ -46,6 +47,8 @@ jobs:
           VERSION_NAME="${VERSION_NAME#v}"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag_name=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Unit tests
         run: gradle test
@@ -123,8 +126,8 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION_NAME }}
-          name: Parts Picker ${{ env.VERSION_NAME }}
+          tag_name: ${{ steps.release_meta.outputs.tag_name }}
+          name: Parts Picker ${{ steps.release_meta.outputs.version_name }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           generate_release_notes: true
