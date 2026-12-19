@@ -208,7 +208,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("AI Import", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Paste part numbers, locations and names", color = c.muted, fontSize = 12.sp)
+                Text("Paste AI JSON or part number | location rows", color = c.muted, fontSize = 12.sp)
             }
             Box(Modifier.size(26.dp).clip(CircleShape).background(if (open) c.accent else c.surface2), contentAlignment = Alignment.Center) {
                 Text(if (open) "–" else "+", color = if (open) c.onAccent else c.muted, fontSize = 16.sp)
@@ -250,7 +250,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
                         decorationBox = { inner -> Box {
-                            if (importText.isEmpty()) Text("Paste AI-generated import text here…", color = c.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                            if (importText.isEmpty()) Text("Paste AI-generated JSON or partnumber | location text here…", color = c.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                             inner()
                         } })
                 }
@@ -370,77 +370,108 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     }
 }
 
-private const val AI_IMPORT_PROMPT = """Extract every part from the image.
+private const val AI_IMPORT_PROMPT = """Extract the part numbers and locations from the attached handwritten image and convert them to text using these exact rules:
 
-Format:
-PART NUMBER | LOCATION | PART NAME
-
-- Put only the exact part number in the PART NUMBER field.
-- Put only the exact location code in the LOCATION field.
-- Do not add words, labels, notes, explanations, confidence markers, brackets, or "(UNCERTAIN)" to the part number or location.
-- Never combine the part number with the part name or any other text.
-- Preserve exact part numbers. Never guess or complete missing characters.
-- A handwritten location may apply to multiple nearby parts. Assign it to all clearly associated parts.
-- Use a blank location when none is identifiable or cannot be read confidently.
-- Preserve exact location codes; do not add or alter characters.
-- Do not insert spaces inside part numbers or location codes.
-- Leave missing part names blank.
-- If a part number cannot be read confidently, leave the PART NUMBER field blank rather than adding an uncertainty marker.
-- Do not omit any records.
-- One part per line, with exactly two pipe separators.
-- Return only the extracted rows."""
+1. Remove all counting/line numbers, dates, and quantities.
+2. Output only a single copyable plain-text code block in the format:
+   partnumber | location
+3. Format every location as XXL XX XX XXL¹-¹⁰ (where the trailing number from 1 to 10 is kept attached to the final XXL block as a normal number, e.g., 13E 01 01 04E2 or 13E 01 01 03E3).
+4. When a row only shows the final block (e.g., 04E3 or 05E3), carry down the XXL XX XX prefix from the location above it.
+5. For blank locations, carry down the full location from the entry directly above.
+6. For any entries at the top of the list that do not have a location written above them, output only the part number (omit the | and location).
+7. Do not include headers, tables, notes, or extra commentary—only the copyable text block."""
 
 data class AiImportRow(val partNumber: String, val location: String, val partName: String)
 
 private fun parseAiImportText(text: String): List<AiImportRow> {
-    fun code(value: String) = value.trim().replace(Regex("\\s+"), "")
-    fun isHeader(value: String) = value.uppercase().replace(Regex("[^A-Z]"), "")
-        .let { it == "PARTNUMBER" || it == "PARTNO" || it == "LOCATION" || it == "PARTNAME" }
+    fun value(obj: org.json.JSONObject, vararg keys: String): String {
+        keys.forEach { key ->
+            if (obj.has(key) && !obj.isNull(key)) return obj.opt(key).toString().trim()
+        }
+        return ""
+    }
 
+    fun fromJsonValue(value: org.json.JSONObject): List<AiImportRow> {
+        // Accept either one object or a wrapper containing an array of rows.
+        listOf("parts", "items", "rows", "data").forEach { key ->
+            val nested = value.opt(key)
+            if (nested is org.json.JSONArray) return fromJsonArray(nested)
+        }
+        val pn = value(value, "partnumber", "part_number", "partNumber", "partNo", "part_no", "pn")
+        val loc = value(value, "location", "locationCode", "location_code", "loc")
+        if (pn.isBlank()) return emptyList()
+        return listOf(AiImportRow(pn, loc, value(value, "partName", "part_name", "name")))
+    }
+
+    fun fromJsonArray(array: org.json.JSONArray): List<AiImportRow> {
+        val result = mutableListOf<AiImportRow>()
+        for (index in 0 until array.length()) {
+            when (val item = array.opt(index)) {
+                is org.json.JSONObject -> result += fromJsonValue(item)
+                is org.json.JSONArray -> {
+                    val pn = item.optString(0).trim()
+                    val loc = item.optString(1).trim()
+                    if (pn.isNotBlank()) result += AiImportRow(pn, loc, item.optString(2).trim())
+                }
+                is String -> {
+                    val parsed = parseAiImportText(item)
+                    result += parsed
+                }
+            }
+        }
+        return result
+    }
+
+    // JSON is preferred: accept a single object, an array, or { "parts": [...] }.
+    val jsonText = text.trim().removePrefix("\uFEFF")
+        .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    if (jsonText.startsWith("{") || jsonText.startsWith("[")) {
+        try {
+            when (val json = org.json.JSONTokener(jsonText).nextValue()) {
+                is org.json.JSONObject -> {
+                    val parsed = fromJsonValue(json)
+                    if (parsed.isNotEmpty()) return parsed
+                }
+                is org.json.JSONArray -> {
+                    val parsed = fromJsonArray(json)
+                    if (parsed.isNotEmpty()) return parsed
+                }
+            }
+        } catch (_: Exception) {
+            // Fall back to the requested plain-text partnumber | location format.
+        }
+    }
+
+    // Also accept the exact plain-text format produced by the default AI prompt.
     return text.lineSequence().mapNotNull { raw ->
         val line = raw.trim().removePrefix("\uFEFF")
             .removePrefix("```").removeSuffix("```").trim()
-        if (line.isBlank() || line.equals("PARTLY_IMPORT_V1", true) || line.startsWith("#") ||
-            line.startsWith("- ") || line.startsWith("* ")) return@mapNotNull null
+        if (line.isBlank() || line.startsWith("#") || line.startsWith("- ") ||
+            line.startsWith("* ")) return@mapNotNull null
 
         val content = line.trim().trim('|').trim()
-        val row = when {
-            content.contains('|') -> {
-                val fields = content.split('|', limit = 3).map { it.trim() }
-                when (fields.size) {
-                    3 -> AiImportRow(code(fields[0]), code(fields[1]), fields[2])
-                    2 -> {
-                        // Also accept "PART NUMBER PART NAME | LOCATION".
-                        // If the left side is just a part number, the right side is its location.
-                        val left = fields[0].split(Regex("\\s+"), limit = 2)
-                        if (left.isEmpty()) return@mapNotNull null
-                        AiImportRow(code(left[0]), code(fields[1]), left.getOrElse(1) { "" })
-                            .let { parsed ->
-                                if (left.size == 1) parsed.copy(partName = "") else parsed
-                            }
-                    }
-                    else -> return@mapNotNull null
-                }
-            }
-            content.contains('\t') -> {
-                val fields = content.split('\t').map { it.trim() }.filter { it.isNotEmpty() }
-                when (fields.size) {
-                    3 -> AiImportRow(code(fields[0]), code(fields[1]), fields[2])
-                    2 -> AiImportRow(code(fields[0]), "", fields[1])
-                    else -> return@mapNotNull null
-                }
-            }
-            else -> {
-                // Plain "PART NUMBER PART NAME" rows have no location.
-                val fields = content.split(Regex("\\s+"), limit = 2)
-                if (fields.isEmpty()) return@mapNotNull null
-                AiImportRow(code(fields[0]), "", fields.getOrElse(1) { "" })
-            }
-        }
+        if (content.equals("partnumber", true) || content.equals("part number", true) ||
+            content.equals("partnumber | location", true) ||
+            content.equals("part number | location", true)) return@mapNotNull null
 
-        if (isHeader(row.partNumber) || row.partNumber.isBlank() ||
-            !row.partNumber.all { it.isLetterOrDigit() || it in "-_./" }) return@mapNotNull null
-        row
+        val fields = content.split('|', limit = 2).map { it.trim() }
+        val pn: String
+        val loc: String
+        if (fields.size == 2) {
+            pn = fields[0]
+            loc = fields[1]
+        } else {
+            // A single part number is valid and intentionally has no location.
+            val tokens = content.split(Regex("\\s+"))
+            pn = tokens.firstOrNull().orEmpty()
+            loc = ""
+        }
+        if (pn.isBlank() || !pn.all { it.isLetterOrDigit() || it in "-_./" }) return@mapNotNull null
+        AiImportRow(
+            partNumber = pn,
+            location = loc.replace(Regex("\\s+"), ""),
+            partName = ""
+        )
     }.toList()
 }
 
