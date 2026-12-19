@@ -370,16 +370,32 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     }
 }
 
-private const val AI_IMPORT_PROMPT = """Extract the part numbers and locations from the attached handwritten image and convert them to text using these exact rules:
+private const val AI_IMPORT_PROMPT = """Extract every part record from the attached handwritten image.
 
-1. Remove all counting/line numbers, dates, and quantities.
-2. Output only a single copyable plain-text code block in the format:
-   partnumber | location
-3. Format every location as XXL XX XX XXL¹-¹⁰ (where the trailing number from 1 to 10 is kept attached to the final XXL block as a normal number, e.g., 13E 01 01 04E2 or 13E 01 01 03E3).
-4. When a row only shows the final block (e.g., 04E3 or 05E3), carry down the XXL XX XX prefix from the location above it.
-5. For blank locations, carry down the full location from the entry directly above.
-6. For any entries at the top of the list that do not have a location written above them, output only the part number (omit the | and location).
-7. Do not include headers, tables, notes, or extra commentary—only the copyable text block."""
+Return ONLY valid JSON, with no Markdown fences, headings, or commentary, in this exact structure:
+{
+  "parts": [
+    {
+      "partNumber": "exact part number",
+      "partName": "part name",
+      "location": "location code"
+    }
+  ]
+}
+
+Rules:
+1. Remove all counting/line numbers, dates, and quantities. Do not treat them as part numbers or part names.
+2. Extract every part number exactly as written. Never guess, correct, or omit a record.
+3. Extract the part name when it is visible beside the part number.
+4. If a part name is not shown, try to identify it using the part number. Search reliable manufacturer catalogues, official parts databases, or trusted supplier catalogues when available. Match the exact part number, including its manufacturer or product context where possible.
+5. Do not invent or assume a part name. If the exact part number cannot be matched confidently to a reliable source, use an empty string for partName.
+6. Format every location as XXL XX XX XXL¹-¹⁰, keeping the trailing number from 1 to 10 attached to the final block as a normal number (for example, "13E 01 01 04E2" or "13E 01 01 03E3").
+7. When a row only shows the final block (for example, 04E3 or 05E3), carry down the XXL XX XX prefix from the location above it.
+8. For blank locations, carry down the full location from the entry directly above it.
+9. For entries at the top of the list that have no location written above them, use an empty string for location. Do not invent a location.
+10. Preserve the original order and include one JSON object per part.
+11. Use strings for all three fields. Use an empty string when the location or part name is unavailable.
+12. Do not add fields, notes, confidence markers, sources, or explanations. Output only the JSON object shown above."""
 
 data class AiImportRow(val partNumber: String, val location: String, val partName: String)
 
