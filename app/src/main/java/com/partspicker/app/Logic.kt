@@ -115,48 +115,69 @@ object PartsLogic {
 
     /** Builds display groups from every saved location, independent of its stored group label. */
     fun autoGroupLocations(locations: List<LocationItem>): List<Pair<String, List<LocationItem>>> {
-        data class Parsed(val item: LocationItem, val prefix: String, val number: Long, val width: Int, val letter: Char)
+        data class Parsed(val item: LocationItem, val prefix: String, val number: Long, val width: Int, val suffix: String)
+
+        fun suffixesAreConsecutive(values: List<String>): Boolean {
+            if (values.size < 2) return false
+            val sorted = values.distinct().sortedWith(naturalOrder)
+            if (sorted.size < 2) return false
+            if (sorted.all { it.length == 1 && it[0].isLetter() }) {
+                return sorted.zipWithNext().all { (a, b) -> b[0].code == a[0].code + 1 }
+            }
+            val matches = sorted.map { Regex("^([A-Z])(\\d+)$").matchEntire(it) }
+            if (matches.any { it == null }) return false
+            val letter = matches.first()!!.groupValues[1]
+            val numbers = matches.map { it!!.groupValues[2].toLongOrNull() ?: return false }
+            return matches.all { it!!.groupValues[1] == letter } &&
+                numbers.zipWithNext().all { (a, b) -> b == a + 1 }
+        }
+
         val parsed = locations.mapNotNull { item ->
             val compact = item.value.trim().replace(Regex("\\s+"), "").uppercase()
-            val match = Regex("^(.*?)(\\d+)([A-Z])$").matchEntire(compact) ?: return@mapNotNull null
+            val match = Regex("^(.*?)(\\d+)([A-Z]\\d*)$").matchEntire(compact) ?: return@mapNotNull null
             val number = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
-            Parsed(item, match.groupValues[1], number, match.groupValues[2].length, match.groupValues[3][0])
+            Parsed(item, match.groupValues[1], number, match.groupValues[2].length, match.groupValues[3])
         }
         val used = mutableSetOf<String>()
         val output = mutableListOf<Pair<String, List<LocationItem>>>()
-        val byPrefix = parsed.groupBy { it.prefix }
-        byPrefix.toSortedMap().forEach { (prefix, entries) ->
+
+        parsed.groupBy { it.prefix }.toSortedMap().forEach { (prefix, entries) ->
             val byNumber = entries.groupBy { it.number }.toSortedMap()
             val bases = byNumber.mapNotNull { (number, rows) ->
-                val letters = rows.map { it.letter }.distinct().sorted()
-                if (letters.isEmpty() || letters.zipWithNext().any { (a, b) -> b.code != a.code + 1 }) null
-                else Triple(number, rows, letters)
+                val suffixes = rows.map { it.suffix }.distinct().sortedWith(naturalOrder)
+                if (suffixes.size == 1 || suffixesAreConsecutive(suffixes)) Triple(number, rows, suffixes)
+                else null
             }
             var index = 0
             while (index < bases.size) {
-                val first = bases[index]
-                val signature = first.third
+                val signature = bases[index].third
                 var lastIndex = index
                 while (lastIndex + 1 < bases.size &&
                     bases[lastIndex + 1].first == bases[lastIndex].first + 1 &&
                     bases[lastIndex + 1].third == signature
                 ) lastIndex++
+
                 val run = bases.subList(index, lastIndex + 1)
-                val members = run.flatMap { it.second }.sortedWith(compareBy(PartsLogic.naturalOrder) { it.item.value })
+                val members = run.flatMap { it.second }
+                    .sortedWith(compareBy(naturalOrder) { it.item.value })
                 if (members.isNotEmpty() && (run.size > 1 || signature.size > 1)) {
                     members.forEach { used.add(it.item.id) }
-                    val firstCode = prefix + run.first().first.toString().padStart(run.first().second.first().width, '0')
-                    val lastCode = prefix + run.last().first.toString().padStart(run.last().second.first().width, '0')
-                    val letterRange = if (signature.size == 1) signature.first().toString()
-                        else "${signature.first()}-${signature.last()}"
-                    val title = if (run.first().first == run.last().first) firstCode
-                        else "$firstCode – $lastCode"
-                    output += "$title ($letterRange)" to members.map { it.item }
+                    val firstBase = run.first()
+                    val lastBase = run.last()
+                    val firstCode = prefix + firstBase.first.toString().padStart(firstBase.second.first().width, '0')
+                    val lastCode = prefix + lastBase.first.toString().padStart(lastBase.second.first().width, '0')
+                    val suffixRange = if (signature.size == 1) signature.first()
+                        else "\${signature.first()}-\${signature.last()}"
+                    val baseRange = if (firstBase.first == lastBase.first) firstCode
+                        else "\$firstCode – \$lastCode"
+                    output += "\$baseRange (\$suffixRange)" to members.map { it.item }
                 }
                 index = lastIndex + 1
             }
         }
-        val remaining = locations.filter { it.id !in used }.sortedWith(compareBy(PartsLogic.naturalOrder) { it.value })
+
+        val remaining = locations.filter { it.id !in used }
+            .sortedWith(compareBy(naturalOrder) { it.value })
         if (remaining.isNotEmpty()) output += "Other locations" to remaining
         return output.sortedWith { a, b ->
             if (a.first == "Other locations") 1 else if (b.first == "Other locations") -1
