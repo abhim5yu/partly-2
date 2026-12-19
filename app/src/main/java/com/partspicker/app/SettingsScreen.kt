@@ -391,16 +391,16 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
         return ""
     }
 
-    fun fromJsonValue(value: org.json.JSONObject): List<AiImportRow> {
+    fun fromJsonValue(obj: org.json.JSONObject): List<AiImportRow> {
         // Accept either one object or a wrapper containing an array of rows.
         listOf("parts", "items", "rows", "data").forEach { key ->
-            val nested = value.opt(key)
+            val nested = obj.opt(key)
             if (nested is org.json.JSONArray) return fromJsonArray(nested)
         }
-        val pn = value(value, "partnumber", "part_number", "partNumber", "partNo", "part_no", "pn")
-        val loc = value(value, "location", "locationCode", "location_code", "loc")
+        val pn = value(obj, "partnumber", "part_number", "partNumber", "partNo", "part_no", "pn")
+        val loc = value(obj, "location", "locationCode", "location_code", "loc")
         if (pn.isBlank()) return emptyList()
-        return listOf(AiImportRow(pn, loc, value(value, "partName", "part_name", "name")))
+        return listOf(AiImportRow(pn, loc, value(obj, "partName", "part_name", "name")))
     }
 
     fun fromJsonArray(array: org.json.JSONArray): List<AiImportRow> {
