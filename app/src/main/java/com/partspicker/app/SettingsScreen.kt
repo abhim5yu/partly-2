@@ -394,24 +394,53 @@ data class AiImportRow(val partNumber: String, val location: String, val partNam
 
 private fun parseAiImportText(text: String): List<AiImportRow> {
     fun code(value: String) = value.trim().replace(Regex("\\s+"), "")
+    fun isHeader(value: String) = value.uppercase().replace(Regex("[^A-Z]"), "")
+        .let { it == "PARTNUMBER" || it == "PARTNO" || it == "LOCATION" || it == "PARTNAME" }
+
     return text.lineSequence().mapNotNull { raw ->
         val line = raw.trim().removePrefix("\uFEFF")
             .removePrefix("```").removeSuffix("```").trim()
-        if (line.isBlank() || line.equals("PARTLY_IMPORT_V1", true) || line.startsWith("#")) {
-            return@mapNotNull null
-        }
+        if (line.isBlank() || line.equals("PARTLY_IMPORT_V1", true) || line.startsWith("#") ||
+            line.startsWith("- ") || line.startsWith("* ")) return@mapNotNull null
+
         val content = line.trim().trim('|').trim()
-        val delimiter = when {
-            content.contains('|') -> '|'
-            content.contains('\t') -> '\t'
-            else -> return@mapNotNull null
+        val row = when {
+            content.contains('|') -> {
+                val fields = content.split('|', limit = 3).map { it.trim() }
+                when (fields.size) {
+                    3 -> AiImportRow(code(fields[0]), code(fields[1]), fields[2])
+                    2 -> {
+                        // Also accept "PART NUMBER PART NAME | LOCATION".
+                        // If the left side is just a part number, the right side is its location.
+                        val left = fields[0].split(Regex("\\s+"), limit = 2)
+                        if (left.isEmpty()) return@mapNotNull null
+                        AiImportRow(code(left[0]), code(fields[1]), left.getOrElse(1) { "" })
+                            .let { parsed ->
+                                if (left.size == 1) parsed.copy(partName = "") else parsed
+                            }
+                    }
+                    else -> return@mapNotNull null
+                }
+            }
+            content.contains('\t') -> {
+                val fields = content.split('\t').map { it.trim() }.filter { it.isNotEmpty() }
+                when (fields.size) {
+                    3 -> AiImportRow(code(fields[0]), code(fields[1]), fields[2])
+                    2 -> AiImportRow(code(fields[0]), "", fields[1])
+                    else -> return@mapNotNull null
+                }
+            }
+            else -> {
+                // Plain "PART NUMBER PART NAME" rows have no location.
+                val fields = content.split(Regex("\\s+"), limit = 2)
+                if (fields.isEmpty()) return@mapNotNull null
+                AiImportRow(code(fields[0]), "", fields.getOrElse(1) { "" })
+            }
         }
-        val fields = content.split(delimiter, limit = 3).map { it.trim() }
-        if (fields.size < 3) return@mapNotNull null
-        val first = fields[0].uppercase().replace(Regex("[^A-Z]"), "")
-        if (first == "PARTNUMBER" || first == "PARTNO" ||
-            fields.all { it.replace(Regex("[-: ]"), "").isBlank() }) return@mapNotNull null
-        AiImportRow(code(fields[0]), code(fields[1]), fields[2])
+
+        if (isHeader(row.partNumber) || row.partNumber.isBlank() ||
+            !row.partNumber.all { it.isLetterOrDigit() || it in "-_./" }) return@mapNotNull null
+        row
     }.toList()
 }
 
