@@ -353,16 +353,6 @@ fun GlassPill(
         .coerceIn(0f, 1f)
     val veil = tintColor.copy(alpha = veilAlpha)
 
-    // Choose content contrast from the actual solid preset fill first; tint alone
-    // is not enough for presets such as Neon Glow, OLED Obsidian and Solid Matte.
-    val textColor = when {
-        solidFill != null && solidFill.luminance() < 0.5f -> Color(0xFFF5F1EA)
-        solidFill != null -> Color(0xFF1B1814)
-        style.tint > 0.35f -> Color(0xFF1B1814)
-        style.tint < -0.35f -> Color(0xFFF5F1EA)
-        else -> c.text
-    }
-
     val ba = style.borderOpacity
     val rim = Brush.verticalGradient(
         listOf(
@@ -383,6 +373,16 @@ fun GlassPill(
         matte -> Color(0xFF24211E)
         else -> null
     }
+    // Choose content contrast from the actual solid preset fill first; tint alone
+    // is not enough for presets such as Neon Glow, OLED Obsidian and Solid Matte.
+    val textColor = when {
+        solidFill != null && solidFill.luminance() < 0.5f -> Color(0xFFF5F1EA)
+        solidFill != null -> Color(0xFF1B1814)
+        style.tint > 0.35f -> Color(0xFF1B1814)
+        style.tint < -0.35f -> Color(0xFFF5F1EA)
+        else -> c.text
+    }
+
     val backdrop = LocalGlassBackdrop.current
     val glassFill: Modifier = when {
         solidFill != null || brutal -> Modifier.background(solidFill ?: fallbackFill)
