@@ -143,7 +143,7 @@ object PartsLogic {
                 ) lastIndex++
                 val run = bases.subList(index, lastIndex + 1)
                 val members = run.flatMap { it.second }.sortedWith(compareBy(PartsLogic.naturalOrder) { it.item.value })
-                if (members.isNotEmpty()) {
+                if (members.isNotEmpty() && (run.size > 1 || signature.size > 1)) {
                     members.forEach { used.add(it.item.id) }
                     val firstCode = prefix + run.first().first.toString().padStart(run.first().second.first().width, '0')
                     val lastCode = prefix + run.last().first.toString().padStart(run.last().second.first().width, '0')
