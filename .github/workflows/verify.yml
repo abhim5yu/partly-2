@@ -19,6 +19,6 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: 8.13
       - name: Unit tests and debug build
-        run: gradle test assembleDebug
+        run: gradle test assembleDebug bundleDebug
