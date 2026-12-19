@@ -353,8 +353,11 @@ fun GlassPill(
         .coerceIn(0f, 1f)
     val veil = tintColor.copy(alpha = veilAlpha)
 
-    // Adaptive text contrast: follows the frost tint.
+    // Choose content contrast from the actual solid preset fill first; tint alone
+    // is not enough for presets such as Neon Glow, OLED Obsidian and Solid Matte.
     val textColor = when {
+        solidFill != null && solidFill.luminance() < 0.5f -> Color(0xFFF5F1EA)
+        solidFill != null -> Color(0xFF1B1814)
         style.tint > 0.35f -> Color(0xFF1B1814)
         style.tint < -0.35f -> Color(0xFFF5F1EA)
         else -> c.text
@@ -476,7 +479,10 @@ fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier:
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(PillShape)
             .background(
-                Color.White.copy(alpha = if (active) (0.10f + style.activeTabStyle * 0.24f) else glow * (if (dark) 0.16f else 0.55f)),
+                (if (content.luminance() > 0.5f) Color.Black else Color.White).copy(
+                    alpha = if (active) (0.10f + style.activeTabStyle * 0.24f)
+                    else glow * (if (dark) 0.16f else 0.55f)
+                ),
                 PillShape
             )
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
