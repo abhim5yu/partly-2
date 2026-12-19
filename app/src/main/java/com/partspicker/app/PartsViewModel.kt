@@ -1015,6 +1015,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         storage.saveLocations(locations)
     }
 
+    fun deleteLocations(ids: Set<String>) {
+        locations = locations.filterNot { it.id in ids }
+        storage.saveLocations(locations)
+    }
+
     fun exportBackup(uri: Uri) {
         try {
             val output = getApplication<Application>().contentResolver.openOutputStream(uri)
