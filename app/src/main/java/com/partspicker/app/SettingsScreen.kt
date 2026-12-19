@@ -277,7 +277,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+            Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -354,7 +354,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                Row(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton("Cancel", onClick = { showPreview = false }, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
                     PillButton("Import ${selected.size}", onClick = {
