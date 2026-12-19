@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.partspicker.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.partspicker.app"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 36
         // CI sets VERSION_CODE / VERSION_NAME on every release build; these are local-build fallbacks.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
         versionName = System.getenv("VERSION_NAME") ?: "1.2.0"
@@ -31,7 +31,9 @@ android {
 
     buildTypes {
         release {
+            // Keep code shrinking disabled until release regression tests cover reflection and serialization paths.
             isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = signingConfigs.getByName("release")
         }
     }
