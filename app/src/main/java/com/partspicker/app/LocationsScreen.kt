@@ -49,7 +49,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
     var letterB by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     val openGroups = remember { mutableStateMapOf<String, Boolean>() }
-    val groups = remember(vm.locations) { vm.locations.groupBy { it.group.ifEmpty { "Other locations" } } }
+    val groups = remember(vm.locations) { PartsLogic.autoGroupLocations(vm.locations) }
     val result = remember(start, end, letterA, letterB) {
         if (start.isBlank() && end.isBlank()) null
         else PartsLogic.computeRangeCodes(start.trim(), end.trim(), letterA.trim(), letterB.trim())
@@ -162,7 +162,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                         confirmButton = {
                             TextButton(onClick = {
                                 confirmRangeDelete = false
-                                vm.deleteLocationGroup(name)
+                                vm.deleteLocations(items.map { it.id }.toSet())
                                 openGroups.remove(name)
                             }) { Text("Delete range") }
                         },
