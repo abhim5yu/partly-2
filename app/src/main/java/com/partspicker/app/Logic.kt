@@ -113,6 +113,57 @@ object PartsLogic {
         return if (key.isEmpty()) up else key
     }
 
+    /** Builds display groups from every saved location, independent of its stored group label. */
+    fun autoGroupLocations(locations: List<LocationItem>): List<Pair<String, List<LocationItem>>> {
+        data class Parsed(val item: LocationItem, val prefix: String, val number: Long, val width: Int, val letter: Char)
+        val parsed = locations.mapNotNull { item ->
+            val compact = item.value.trim().replace(Regex("\\s+"), "").uppercase()
+            val match = Regex("^(.*?)(\\d+)([A-Z])$").matchEntire(compact) ?: return@mapNotNull null
+            val number = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
+            Parsed(item, match.groupValues[1], number, match.groupValues[2].length, match.groupValues[3][0])
+        }
+        val used = mutableSetOf<String>()
+        val output = mutableListOf<Pair<String, List<LocationItem>>>()
+        val byPrefix = parsed.groupBy { it.prefix }
+        byPrefix.toSortedMap().forEach { (prefix, entries) ->
+            val byNumber = entries.groupBy { it.number }.toSortedMap()
+            val bases = byNumber.mapNotNull { (number, rows) ->
+                val letters = rows.map { it.letter }.distinct().sorted()
+                if (letters.isEmpty() || letters.zipWithNext().any { (a, b) -> b.code != a.code + 1 }) null
+                else Triple(number, rows, letters)
+            }
+            var index = 0
+            while (index < bases.size) {
+                val first = bases[index]
+                val signature = first.third
+                var lastIndex = index
+                while (lastIndex + 1 < bases.size &&
+                    bases[lastIndex + 1].first == bases[lastIndex].first + 1 &&
+                    bases[lastIndex + 1].third == signature
+                ) lastIndex++
+                val run = bases.subList(index, lastIndex + 1)
+                val members = run.flatMap { it.second }.sortedWith(compareBy(PartsLogic.naturalOrder) { it.item.value })
+                if (members.isNotEmpty()) {
+                    members.forEach { used.add(it.item.id) }
+                    val firstCode = prefix + run.first().first.toString().padStart(run.first().second.first().width, '0')
+                    val lastCode = prefix + run.last().first.toString().padStart(run.last().second.first().width, '0')
+                    val letterRange = if (signature.size == 1) signature.first().toString()
+                        else "${signature.first()}-${signature.last()}"
+                    val title = if (run.first().first == run.last().first) firstCode
+                        else "$firstCode – $lastCode"
+                    output += "$title ($letterRange)" to members.map { it.item }
+                }
+                index = lastIndex + 1
+            }
+        }
+        val remaining = locations.filter { it.id !in used }.sortedWith(compareBy(PartsLogic.naturalOrder) { it.value })
+        if (remaining.isNotEmpty()) output += "Other locations" to remaining
+        return output.sortedWith { a, b ->
+            if (a.first == "Other locations") 1 else if (b.first == "Other locations") -1
+            else naturalCompare(a.first, b.first)
+        }
+    }
+
     fun computeRangeCodes(start: String, end: String, letterFrom: String, letterTo: String): RangeResult {
         if (start.isEmpty() || end.isEmpty()) return RangeResult(error = "Enter both a start and an end code.")
         if (start.length != end.length) return RangeResult(error = "Start and end codes must be the same length.")
