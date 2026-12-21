@@ -181,9 +181,59 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         sheetError = ""
-        sheetLinks = sheetLinks + SheetLink(PartsLogic.makeId(), n, u)
+        val id = PartsLogic.makeId()
+        val autoName = name.trim().isEmpty()
+        sheetLinks = sheetLinks + SheetLink(id, n, u)
         storage.saveSheetLinks(sheetLinks)
+
+        // Google Sheets exposes the document title in its HTML page title when
+        // the link is accessible. Fetch it in the background so adding stays fast.
+        if (autoName) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val fetchedName = fetchGoogleSheetTitle(u)
+                if (!fetchedName.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) {
+                        val current = sheetLinks.firstOrNull { it.id == id } ?: return@withContext
+                        // Do not overwrite a name the user has already edited.
+                        if (current.name == n) {
+                            sheetLinks = sheetLinks.map {
+                                if (it.id == id) it.copy(name = fetchedName) else it
+                            }
+                            storage.saveSheetLinks(sheetLinks)
+                        }
+                    }
+                }
+            }
+        }
         return true
+    }
+
+    private fun fetchGoogleSheetTitle(url: String): String? {
+        return try {
+            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            connection.instanceFollowRedirects = true
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            try {
+                val html = connection.inputStream.bufferedReader().use { it.readText() }
+                val rawTitle = Regex("(?is)<title[^>]*>\\s*(.*?)\\s*</title>")
+                    .find(html)?.groupValues?.getOrNull(1) ?: return null
+                val title = rawTitle
+                    .replace(Regex("(?i)\\s*[-|–]\\s*Google Sheets\\s*$"), "")
+                    .replace("&amp;", "&")
+                    .replace("&quot;", "\\\"")
+                    .replace("&#39;", "'")
+                    .replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                    .trim()
+                title.takeIf { it.isNotBlank() && !it.equals("Google Sheets", true) }
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun updateSheetLink(id: String, name: String, url: String) {
