@@ -277,7 +277,7 @@ function addNote_(sh, col, text) {
   var cell = sh.getRange(row, col);
   if (cell.getFormula() !== '') throw new Error('That cell holds a formula - pick another column.');
   cell.setNumberFormat('@');
-  cell.setValue(/^[\\s]*[=+\\-@]/.test(text) ? "'" + text : text);
+  cell.setValue(/^[\s]*[=+\-@]/.test(text) ? "'" + text : text);
   return { row: row, written: 1 };
 }
 """
