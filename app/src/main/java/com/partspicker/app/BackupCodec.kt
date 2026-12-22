@@ -13,6 +13,7 @@ object BackupCodec {
         Storage.KEY_PART_DATABASE,
         Storage.KEY_LOCATIONS,
         Storage.KEY_MODELS,
+        Storage.KEY_BUMPERS,
         Storage.KEY_IGNORED,
         Storage.KEY_THEME,
         Storage.KEY_NAV_GLASS
@@ -37,6 +38,7 @@ object BackupCodec {
                     Storage.KEY_PART_DATABASE -> validateObjects(value, "partNumber")
                     Storage.KEY_LOCATIONS -> validateObjects(value, "id", "value")
                     Storage.KEY_MODELS -> validateObjects(value, "id", "code", "model")
+                    Storage.KEY_BUMPERS -> validateObjects(value, "id", "make", "model", "partNumber")
                     Storage.KEY_IGNORED -> validateStrings(value)
                     Storage.KEY_THEME -> require(ThemeMode.values().any { it.name == value }) {
                         "Invalid theme setting."
