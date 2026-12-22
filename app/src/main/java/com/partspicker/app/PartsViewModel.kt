@@ -27,6 +27,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var savedParts by mutableStateOf<List<SavedPart>>(emptyList()); private set
     var locations by mutableStateOf<List<LocationItem>>(emptyList()); private set
     var modelCodes by mutableStateOf<List<ModelCode>>(emptyList()); private set
+    var bumperEntries by mutableStateOf<List<BumperEntry>>(emptyList()); private set
     var sheetLinks by mutableStateOf<List<SheetLink>>(emptyList()); private set
     var ignoredDups by mutableStateOf<List<String>>(emptyList()); private set
     var themeMode by mutableStateOf(ThemeMode.AUTO); private set
@@ -88,12 +89,32 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             derived
         }
         modelCodes = storage.loadModelCodes()
+        bumperEntries = storage.loadBumperEntries()
         sheetLinks = storage.loadSheetLinks()
         ignoredDups = storage.loadIgnored()
         themeMode = storage.loadTheme()
         navTransparency = storage.loadNavTransparency()
         scriptUrl = storage.loadScriptUrl()
         scriptToken = storage.loadScriptToken()
+    }
+
+
+    fun saveBumperEntry(entry: BumperEntry) {
+        val normalized = entry.copy(
+            make = entry.make.trim(), model = entry.model.trim(),
+            partNumber = entry.partNumber.trim().uppercase().replace(Regex("\\s+"), ""),
+            chassisCode = entry.chassisCode.trim().uppercase(), trim = entry.trim.trim()
+        )
+        if (normalized.make.isBlank() || normalized.model.isBlank() || normalized.partNumber.isBlank()) return
+        bumperEntries = if (bumperEntries.any { it.id == normalized.id }) {
+            bumperEntries.map { if (it.id == normalized.id) normalized else it }
+        } else bumperEntries + normalized
+        storage.saveBumperEntries(bumperEntries)
+    }
+
+    fun deleteBumperEntry(id: String) {
+        bumperEntries = bumperEntries.filterNot { it.id == id }
+        storage.saveBumperEntries(bumperEntries)
     }
 
     fun setTheme(mode: ThemeMode) {
