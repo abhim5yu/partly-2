@@ -9,12 +9,12 @@ permissions:
 
 jobs:
   build-signed-apk:
-    # Signing secrets are only available to owner-authored PRs from this repository.
-    # Forks and PRs from other contributors still use the unsigned verification workflow.
+    # Never expose the release signing key to fork-controlled code.
+    # Every PR branch in this repository is signed; fork PRs receive the unsigned
+    # verification build because GitHub does not provide repository secrets to them.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
-       github.event.pull_request.user.login == 'abhim5yu')
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
