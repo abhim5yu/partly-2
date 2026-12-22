@@ -436,7 +436,16 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val gid = sheetGidOf(sheet.url) ?: ""
         val cols = JSONArray(sheet.fields.map { it.col }).toString()
         val vals = JSONArray(values.map { it.trim() }).toString()
-        val requestId = UUID.randomUUID().toString()
+        val fingerprintSource = "$id|$gid|$cols|$vals"
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(fingerprintSource.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val pending = storage.loadPendingSheetRequest()
+        val requestId = if (pending?.first == fingerprint) {
+            pending.second
+        } else {
+            UUID.randomUUID().toString().also { storage.savePendingSheetRequest(fingerprint, it) }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val res = callScript(
@@ -449,6 +458,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                 val row = res.optInt("row", -1)
                 withContext(Dispatchers.Main) {
                     addingToSheet = false
+                    storage.clearPendingSheetRequest()
                     lastAddedRow = row
                     noteScript(true, "")
                     reportSheetOp("Added to row $row.", false)
