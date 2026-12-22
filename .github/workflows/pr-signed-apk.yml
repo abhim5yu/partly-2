@@ -49,7 +49,7 @@ jobs:
           AAPT=$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)
           test -x "$AAPT" || { echo "Android aapt was not found"; exit 1; }
           RELEASE_VERSION_CODE=$("$AAPT" dump badging "$RUNNER_TEMP/latest-release.apk" \
-            | sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)
+            | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)
           [[ "$RELEASE_VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "Cannot read latest APK versionCode"; exit 1; }
           NEXT_VERSION_CODE=$((RELEASE_VERSION_CODE + 1))
           echo "VERSION_CODE=$NEXT_VERSION_CODE" >> "$GITHUB_ENV"
@@ -111,7 +111,7 @@ jobs:
           # Compare directly with the latest public release APK as an update-signature guard.
           "$APKSIGNER" verify --verbose --print-certs "$RUNNER_TEMP/latest-release.apk" \
             | tee "$RUNNER_TEMP/latest-release-signature.txt"
-          RELEASE_CERT=$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\\1/p' \
+          RELEASE_CERT=$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' \
             "$RUNNER_TEMP/latest-release-signature.txt" | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
           test -n "$RELEASE_CERT" || { echo "Could not read latest release APK signer"; exit 1; }
           test "$APK_CERT" = "$RELEASE_CERT" || {
