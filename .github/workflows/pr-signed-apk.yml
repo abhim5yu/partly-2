@@ -28,7 +28,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: 8.13
 
       - name: Run unit tests
         run: gradle test
@@ -55,7 +55,7 @@ jobs:
           [[ "$latest_code" =~ ^[0-9]+$ ]] || { echo "Cannot read latest APK versionCode"; exit 1; }
           next=$((latest_code + 1))
           base="${tag#v}"
-          if [[ "$base" =~ ^([0-9]+)\\.([0-9]+)\\.([0-9]+)$ ]]; then
+          if [[ "$base" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
             version_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))-pr"
           else
             version_name="$base-pr"
