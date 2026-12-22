@@ -127,7 +127,8 @@ fun MainScreen(
     onOpenSheets: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDatabase: () -> Unit,
-    onOpenLocations: () -> Unit
+    onOpenLocations: () -> Unit,
+    onOpenBumperCatalog: () -> Unit
 ) {
     var showModelCodes by remember { mutableStateOf(false) }
     val c = LocalAppColors.current
@@ -262,6 +263,9 @@ fun MainScreen(
 
             if (!searching) {
                 item(key = "bento") { Bento(vm.parts.size, vm.locations.size, vm.modelCodes.size, onOpenDatabase, onOpenLocations) { showModelCodes = true } }
+                item(key = "bumper-catalog") {
+                    PillButton("Bumper Catalog · ${vm.bumperEntries.size} saved", onOpenBumperCatalog, Modifier.fillMaxWidth().padding(horizontal = 16.dp), container = c.surface2, content = c.text)
+                }
 
                 if (dupCount > 0) {
                     item(key = "dup") { DupAlert(dupCount) { vm.showDupView = true } }
