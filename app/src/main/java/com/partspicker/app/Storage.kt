@@ -166,6 +166,28 @@ class Storage(context: Context) {
         prefs.edit().putString(KEY_NAV_GLASS, value.toString()).apply()
     }
 
+    /** Persists an uncertain stock-entry request so a retry after process death reuses its id. */
+    fun loadPendingSheetRequest(): Pair<String, String>? = try {
+        val raw = prefs.getString(KEY_PENDING_SHEET_REQUEST, null) ?: return null
+        val value = JSONObject(raw)
+        val fingerprint = value.optString("fingerprint")
+        val requestId = value.optString("requestId")
+        if (fingerprint.isBlank() || requestId.isBlank()) null else fingerprint to requestId
+    } catch (_: Exception) {
+        null
+    }
+
+    fun savePendingSheetRequest(fingerprint: String, requestId: String) {
+        prefs.edit().putString(
+            KEY_PENDING_SHEET_REQUEST,
+            JSONObject().put("fingerprint", fingerprint).put("requestId", requestId).toString()
+        ).commit()
+    }
+
+    fun clearPendingSheetRequest() {
+        prefs.edit().remove(KEY_PENDING_SHEET_REQUEST).commit()
+    }
+
     /** Exports local parts data and preferences, never Google Sheets connection details. */
     fun exportBundle(): String {
         val values = listOf(
@@ -193,6 +215,7 @@ class Storage(context: Context) {
         const val KEY_NAV_GLASS = "partsPickerNavGlass"
         const val KEY_SCRIPT_URL = "partsPickerScriptUrl"
         const val KEY_SCRIPT_TOKEN = "partsPickerScriptToken"
+        private const val KEY_PENDING_SHEET_REQUEST = "partsPickerPendingSheetRequest"
 
         /** Bump when the box grid's size changes (2 = 8 columns x 10 rows). */
         const val GRID_VERSION = 2
