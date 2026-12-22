@@ -176,8 +176,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             sheetError = "Paste a Google Sheets link."
             return false
         }
-        if (!u.startsWith("http://") && !u.startsWith("https://")) {
-            sheetError = "That doesn't look like a valid link."
+        if (!isValidGoogleSheetsUrl(u)) {
+            sheetError = "Use a valid HTTPS Google Sheets link."
             return false
         }
         sheetError = ""
@@ -239,7 +239,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSheetLink(id: String, name: String, url: String) {
         val n = name.trim()
         val u = url.trim()
-        if (n.isEmpty() || u.isEmpty()) return
+        if (n.isEmpty() || !isValidGoogleSheetsUrl(u)) {
+            sheetError = "Use a valid HTTPS Google Sheets link."
+            return
+        }
+        sheetError = ""
         sheetLinks = sheetLinks.map { if (it.id == id) it.copy(name = n, url = u) else it }
         storage.saveSheetLinks(sheetLinks)
     }
@@ -262,7 +266,13 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
      * layouts are left exactly as they are. The connection is re-tested straight away.
      */
     fun saveScriptUrl(url: String) {
-        scriptUrl = url.trim()
+        val candidate = url.trim()
+        if (!isAllowedAppsScriptUrl(candidate)) {
+            scriptOk = false
+            scriptNote = "Use the HTTPS web-app URL from script.google.com."
+            return
+        }
+        scriptUrl = candidate
         storage.saveScriptUrl(scriptUrl)
         scriptOk = null
         scriptNote = ""
@@ -397,6 +407,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
      * sheet, then reloads the sheet. [onResult] tells the screen whether it worked.
      */
     fun addToSheet(sheet: SheetLink, values: List<String>, onResult: (Boolean) -> Unit) {
+        // Guard at the state owner as well as in the UI: rapid taps cannot start two writes.
+        if (addingToSheet) return
         if (scriptUrl.isBlank()) {
             reportSheetOp("Connect Google first (Sheets screen → status dot).", true)
             onResult(false)
@@ -424,12 +436,13 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val gid = sheetGidOf(sheet.url) ?: ""
         val cols = JSONArray(sheet.fields.map { it.col }).toString()
         val vals = JSONArray(values.map { it.trim() }).toString()
+        val requestId = UUID.randomUUID().toString()
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val res = callScript(
                     mapOf(
                         "token" to token, "action" to "add", "id" to id, "gid" to gid,
-                        "cols" to cols, "vals" to vals
+                        "cols" to cols, "vals" to vals, "requestId" to requestId
                     )
                 )
                 if (!res.optBoolean("ok")) throw IllegalStateException(res.optString("error", "Unknown error"))
