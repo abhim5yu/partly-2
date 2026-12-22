@@ -6,11 +6,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-signed-apk:
-    # Signing secrets are only available to owner-authored PRs from this repository.
-    # Forks and PRs from other contributors still use the unsigned verification workflow.
+    # GitHub withholds repository secrets from fork PRs. Never expose the
+    # production signing key to code supplied by an untrusted fork.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -28,29 +29,38 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: 8.13
 
       - name: Run unit tests
         run: gradle test
 
-      # Match release.yml's v1.2.<versionCode> scheme and ensure Android accepts
-      # this APK as an update over the latest published release.
-      - name: Set version above latest release
+      # Release builds use the release workflow's run_number as versionCode.
+      # Read its latest successful run so this PR APK installs as an update
+      # over the newest successfully published release.
+      - name: Set version above latest successful release build
         env:
           GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
-          tag=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/${{ github.repository }}/releases/latest" | jq -r '.tag_name')
-          current=${tag##*.}
-          [[ "$current" =~ ^[0-9]+$ ]] || { echo "Cannot parse latest release tag: $tag"; exit 1; }
-          next=$((current + 1))
+          set -euo pipefail
+          response=$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPOSITORY/actions/workflows/release.yml/runs?status=success&per_page=1")
+          latest=$(printf '%s' "$response" | jq -r '.workflow_runs[0].run_number // empty')
+          [[ "$latest" =~ ^[0-9]+$ ]] || {
+            echo "Could not determine the latest successful release workflow run number"
+            exit 1
+          }
+          next=$((latest + 1))
           echo "VERSION_CODE=$next" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=1.2.$next" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.3.$next-pr" >> "$GITHUB_ENV"
 
       - name: Decode existing release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
           test -n "$KEYSTORE_BASE64" || { echo "KEYSTORE_BASE64 secret is missing"; exit 1; }
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/partly.jks"
           test -s "$GITHUB_WORKSPACE/partly.jks"
@@ -60,6 +70,7 @@ jobs:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
+          set -euo pipefail
           test -n "$KS_PASS" || { echo "KEYSTORE_PASSWORD secret is missing"; exit 1; }
           test -n "$KS_ALIAS" || { echo "KEY_ALIAS secret is missing"; exit 1; }
           keytool -list -keystore "$GITHUB_WORKSPACE/partly.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS"
@@ -71,6 +82,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           test -n "$KEYSTORE_PASSWORD" || { echo "KEYSTORE_PASSWORD secret is missing"; exit 1; }
           test -n "$KEY_ALIAS" || { echo "KEY_ALIAS secret is missing"; exit 1; }
           test -n "$KEY_PASSWORD" || { echo "KEY_PASSWORD secret is missing"; exit 1; }
@@ -100,8 +112,8 @@ jobs:
           test "$APK_CERT" = "$KEY_CERT" || { echo "APK signer does not match the configured release keystore"; exit 1; }
 
           BADGING=$("$AAPT" dump badging "$APK")
-          APP_ID=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)
-          APK_VERSION_CODE=$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)
+          APP_ID=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)
+          APK_VERSION_CODE=$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)
           test "$APP_ID" = "com.partspicker.app" || { echo "Unexpected application ID: $APP_ID"; exit 1; }
           test "$APK_VERSION_CODE" = "$VERSION_CODE" || {
             echo "APK versionCode $APK_VERSION_CODE does not match expected $VERSION_CODE"; exit 1;
