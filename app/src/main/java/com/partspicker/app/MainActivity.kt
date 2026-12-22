@@ -163,7 +163,7 @@ fun PartsPickerApp(
 
             BackHandler(enabled = showOnboarding || showSettings || showSheets || showDatabase || showLocations || showBumperCatalog || vm.searchQuery.isNotBlank()) {
                 if (showOnboarding) completeOnboarding()
-                else if (showSettings || showSheets || showDatabase || showLocations) {
+                else if (showSettings || showSheets || showDatabase || showLocations || showBumperCatalog) {
                     showSettings = false
                     showSheets = false
                     showDatabase = false
