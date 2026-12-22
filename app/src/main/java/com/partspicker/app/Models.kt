@@ -38,7 +38,8 @@ data class BumperEntry(
     val skidPlate: Boolean,
     val accentCutouts: Boolean,
     val towHookCap: Boolean,
-    val notes: String
+    val notes: String,
+    val photoUri: String = ""
 )
 
 /**
