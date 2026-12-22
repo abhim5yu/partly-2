@@ -33,20 +33,36 @@ jobs:
       - name: Run unit tests
         run: gradle test
 
-      # Match release.yml's v1.2.<versionCode> scheme and ensure Android accepts
-      # this APK as an update over the latest published release.
-      - name: Set version above latest release
+      # Read the actual versionCode from the latest published APK. Release tags
+      # are version names, not a reliable source of Android's monotonically increasing code.
+      - name: Set version above latest published APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/${{ github.repository }}/releases/latest" | jq -r '.tag_name')
-          current=${tag##*.}
-          [[ "$current" =~ ^[0-9]+$ ]] || { echo "Cannot parse latest release tag: $tag"; exit 1; }
-          next=$((current + 1))
+          set -euo pipefail
+          release_json=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/latest")
+          tag=$(printf '%s' "$release_json" | jq -r '.tag_name')
+          apk_url=$(printf '%s' "$release_json" | jq -r '[.assets[] | select(.name | endswith(".apk"))][0].browser_download_url // empty')
+          test -n "$apk_url" || { echo "Latest release has no APK asset"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/latest-release"
+          curl -fsSL "$apk_url" -o "$RUNNER_TEMP/latest-release/latest.apk"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          AAPT=$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          test -x "$AAPT" || { echo "Android aapt was not found"; exit 1; }
+          latest_code=$("$AAPT" dump badging "$RUNNER_TEMP/latest-release/latest.apk" | sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)
+          [[ "$latest_code" =~ ^[0-9]+$ ]] || { echo "Cannot read latest APK versionCode"; exit 1; }
+          next=$((latest_code + 1))
+          base="${tag#v}"
+          if [[ "$base" =~ ^([0-9]+)\\.([0-9]+)\\.([0-9]+)$ ]]; then
+            version_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))-pr"
+          else
+            version_name="$base-pr"
+          fi
           echo "VERSION_CODE=$next" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=1.2.$next" >> "$GITHUB_ENV"
-
+          echo "VERSION_NAME=$version_name" >> "$GITHUB_ENV"
+          echo "Latest published APK versionCode=$latest_code; PR APK versionCode=$next; versionName=$version_name"
       - name: Decode existing release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
