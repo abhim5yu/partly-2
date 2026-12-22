@@ -128,7 +128,7 @@ class Storage(context: Context) {
             frontCamera = o.optBoolean("frontCamera"), fogLamp = o.optString("fogLamp"),
             drl = o.optBoolean("drl"), skidPlate = o.optBoolean("skidPlate"),
             accentCutouts = o.optBoolean("accentCutouts"), towHookCap = o.optBoolean("towHookCap"),
-            notes = o.optString("notes")
+            notes = o.optString("notes"), photoUri = o.optString("photoUri")
         )
     } ?: emptyList()
 
@@ -141,7 +141,7 @@ class Storage(context: Context) {
             .put("frontCamera", b.frontCamera).put("fogLamp", b.fogLamp)
             .put("drl", b.drl).put("skidPlate", b.skidPlate)
             .put("accentCutouts", b.accentCutouts).put("towHookCap", b.towHookCap)
-            .put("notes", b.notes)
+            .put("notes", b.notes).put("photoUri", b.photoUri)
     })
 
     /** The Google Apps Script web-app URL that lets the app read/write the sheets. */
