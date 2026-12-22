@@ -4,6 +4,20 @@ package com.partspicker.app
 fun sheetIdOf(url: String): String? =
     Regex("/spreadsheets/(?:u/\\d+/)?d/([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1)
 
+/** Accept only HTTPS links on the canonical Google Sheets host. */
+fun isValidGoogleSheetsUrl(value: String): Boolean = try {
+    val uri = java.net.URI(value.trim())
+    uri.scheme.equals("https", ignoreCase = true) &&
+        uri.host.equals("docs.google.com", ignoreCase = true) &&
+        uri.userInfo == null &&
+        (uri.port == -1 || uri.port == 443) &&
+        uri.query == null &&
+        uri.fragment?.let { it.isNotBlank() } != false &&
+        sheetIdOf(uri.path) != null
+} catch (_: Exception) {
+    false
+}
+
 /** Pulls the tab id (gid) out of a Google Sheets link, if there is one. */
 fun sheetGidOf(url: String): String? =
     Regex("[#&?]gid=(\\d+)").find(url)?.groupValues?.get(1)
@@ -56,10 +70,27 @@ function doPost(e) {
       res = readAll_(sh);
     } else if (action === 'add') {
       res = withWriteLock_(function() {
+        var requestId = String(p.requestId || '');
+        if (!/^[A-Za-z0-9_-]{16,80}$/.test(requestId)) {
+          throw new Error('Invalid or missing request id. Copy the latest script from the app and redeploy it.');
+        }
+        var properties = PropertiesService.getScriptProperties();
+        var propertyKey = 'parts_picker_request_' + requestId;
+        var previous = properties.getProperty(propertyKey);
+        if (previous) {
+          var cached = JSON.parse(previous);
+          delete cached.savedAt;
+          return cached;
+        }
+
         var cols = parseArray_(p.cols, 'columns');
         var vals = parseArray_(p.vals, 'values');
         validateCells_(sh, cols, vals);
-        return addRow_(sh, cols, vals);
+        var result = addRow_(sh, cols, vals);
+        pruneRequestKeys_(properties);
+        result.savedAt = Date.now();
+        properties.setProperty(propertyKey, JSON.stringify(result));
+        return result;
       });
     } else if (action === 'note') {
       res = withWriteLock_(function() {
@@ -121,11 +152,31 @@ function validateCells_(sh, cols, vals) {
   if (cols.length === 0 || cols.length !== vals.length) {
     throw new Error('Columns and values do not match.');
   }
+  var seen = {};
   for (var i = 0; i < cols.length; i++) {
     if (!Number.isInteger(cols[i]) || cols[i] < 1 || cols[i] > sh.getMaxColumns()) {
       throw new Error('Invalid column.');
     }
+    if (seen[cols[i]]) throw new Error('Duplicate columns are not allowed.');
+    seen[cols[i]] = true;
+    if (typeof vals[i] !== 'string' || vals[i].length > 5000) {
+      throw new Error('Each value must be text no longer than 5000 characters.');
+    }
   }
+}
+
+function pruneRequestKeys_(properties) {
+  var all = properties.getProperties();
+  var cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  Object.keys(all).forEach(function(key) {
+    if (key.indexOf('parts_picker_request_') !== 0) return;
+    try {
+      var entry = JSON.parse(all[key]);
+      if (!entry || !entry.savedAt || entry.savedAt < cutoff) properties.deleteProperty(key);
+    } catch (e) {
+      properties.deleteProperty(key);
+    }
+  });
 }
 
 function getSheet_(id, gid) {
@@ -162,12 +213,11 @@ function firstBlankRow_(sh) {
   if (n < 2) throw new Error('The sheet has no data rows.');
   var width = Math.min(sh.getMaxColumns(), Math.max(sh.getLastColumn(), 26));
   var rng = sh.getRange(2, 1, n - 1, width);
-  var values = rng.getValues(), bgs = rng.getBackgrounds();
+  var values = rng.getValues(), formulas = rng.getFormulas();
   for (var i = 0; i < values.length; i++) {
-    if (bgs[i][0] !== '#ffffff') continue;
     var blank = true;
     for (var j = 0; j < values[i].length; j++) {
-      if (values[i][j] !== '') { blank = false; break; }
+      if (values[i][j] !== '' || formulas[i][j] !== '') { blank = false; break; }
     }
     if (blank) return i + 2;
   }
@@ -192,10 +242,11 @@ function addRow_(sh, cols, vals) {
       cell.setValue(Number(s));
     } else {
       cell.setNumberFormat('@');
-      cell.setValue(s);
+      cell.setValue(/^[\\s]*[=+\\-@]/.test(s) ? "'" + s : s);
     }
     written++;
   }
+  if (written === 0) throw new Error('No values were written. Check the selected columns.');
   return { row: row, written: written };
 }
 
@@ -228,7 +279,7 @@ function addNote_(sh, col, text) {
   var cell = sh.getRange(row, col);
   if (cell.getFormula() !== '') throw new Error('That cell holds a formula - pick another column.');
   cell.setNumberFormat('@');
-  cell.setValue(text);
+  cell.setValue(/^[\\s]*[=+\\-@]/.test(text) ? "'" + text : text);
   return { row: row, written: 1 };
 }
 """
