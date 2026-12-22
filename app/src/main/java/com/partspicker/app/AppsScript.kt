@@ -166,15 +166,24 @@ function validateCells_(sh, cols, vals) {
 function pruneRequestKeys_(properties) {
   var all = properties.getProperties();
   var cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  var recent = [];
   Object.keys(all).forEach(function(key) {
     if (key.indexOf('parts_picker_request_') !== 0) return;
     try {
       var entry = JSON.parse(all[key]);
-      if (!entry || !entry.savedAt || entry.savedAt < cutoff) properties.deleteProperty(key);
+      if (!entry || !entry.savedAt || entry.savedAt < cutoff) {
+        properties.deleteProperty(key);
+      } else {
+        recent.push({ key: key, savedAt: entry.savedAt });
+      }
     } catch (e) {
       properties.deleteProperty(key);
     }
   });
+  recent.sort(function(a, b) { return a.savedAt - b.savedAt; });
+  while (recent.length > 249) {
+    properties.deleteProperty(recent.shift().key);
+  }
 }
 
 function getSheet_(id, gid) {
