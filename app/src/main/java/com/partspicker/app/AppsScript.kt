@@ -267,7 +267,7 @@ function updateRow_(sh, row, cols, vals) {
       cell.setValue(Number(s));
     } else {
       cell.setNumberFormat('@');
-      cell.setValue(s);
+      cell.setValue(/^[\s]*[=+\-@]/.test(s) ? "'" + s : s);
     }
     written++;
   }
