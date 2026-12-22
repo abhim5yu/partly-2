@@ -167,14 +167,16 @@ class Storage(context: Context) {
     }
 
     /** Persists an uncertain stock-entry request so a retry after process death reuses its id. */
-    fun loadPendingSheetRequest(): Pair<String, String>? = try {
-        val raw = prefs.getString(KEY_PENDING_SHEET_REQUEST, null) ?: return null
-        val value = JSONObject(raw)
-        val fingerprint = value.optString("fingerprint")
-        val requestId = value.optString("requestId")
-        if (fingerprint.isBlank() || requestId.isBlank()) null else fingerprint to requestId
-    } catch (_: Exception) {
-        null
+    fun loadPendingSheetRequest(): Pair<String, String>? {
+        return try {
+            val raw = prefs.getString(KEY_PENDING_SHEET_REQUEST, null) ?: return null
+            val value = JSONObject(raw)
+            val fingerprint = value.optString("fingerprint")
+            val requestId = value.optString("requestId")
+            if (fingerprint.isBlank() || requestId.isBlank()) null else fingerprint to requestId
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun savePendingSheetRequest(fingerprint: String, requestId: String) {
