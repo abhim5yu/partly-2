@@ -100,6 +100,16 @@ jobs:
           test -n "$KS_ALIAS" || { echo "KEY_ALIAS secret is missing"; exit 1; }
           keytool -list -keystore "$GITHUB_WORKSPACE/partly.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS"
 
+      - name: Print release certificate SHA-1 for Google OAuth
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          SHA1=$(keytool -list -v -keystore "$GITHUB_WORKSPACE/partly.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS" | awk -F': ' '/SHA1:/{print $2; exit}')
+          test -n "$SHA1" || { echo "Could not read release certificate SHA-1"; exit 1; }
+          echo "Release signing certificate SHA-1: $SHA1"
+
       - name: Build signed APK and Android App Bundle
         env:
           VERSION_CODE: ${{ github.run_number }}
