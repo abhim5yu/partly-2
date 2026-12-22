@@ -42,7 +42,131 @@ jobs:
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             NEW_VER="${REF_NAME#v}"
           else
-            LATEST_TAG=$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)
+            LATEST_TAG=$(git tag --list | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+
+            LATEST_TAG="${LATEST_TAG:-v1.0.0}"
+            BASE_VER="${LATEST_TAG#v}"
+            if [[ "$BASE_VER" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              NEW_VER="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+            else
+              echo "Latest tag is not a plain semantic version: $LATEST_TAG"
+              exit 1
+            fi
+          fi
+          [[ "$NEW_VER" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || {
+            echo "Invalid release version: $NEW_VER"
+            exit 1
+          }
+          NEW_VER="${NEW_VER#v}"
+          echo "version=$NEW_VER" >> "$GITHUB_OUTPUT"
+
+      - name: Set release metadata
+        id: release_meta
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "tag_name=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.13
+
+      - name: Unit tests
+        run: gradle test
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" || { echo "KEYSTORE_BASE64 secret is missing"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/partly.jks"
+          test -s "$GITHUB_WORKSPACE/partly.jks"
+
+      - name: Verify release keystore configuration
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$KS_PASS" || { echo "KEYSTORE_PASSWORD secret is missing"; exit 1; }
+          test -n "$KS_ALIAS" || { echo "KEY_ALIAS secret is missing"; exit 1; }
+          keytool -list -keystore "$GITHUB_WORKSPACE/partly.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS"
+
+      - name: Build signed APK and Android App Bundle
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+          KEYSTORE_PATH: ${{ github.workspace }}/partly.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY_PASSWORD" || { echo "KEY_PASSWORD secret is missing"; exit 1; }
+          gradle assembleRelease bundleRelease
+
+      - name: Verify APK and AAB signatures
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$APK"
+          test -s "$AAB"
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          AAPT=$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort -V | tail -n 1)
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
+          APK_CERT=$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' "$RUNNER_TEMP/apk-signature.txt" | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          KEY_CERT=$(keytool -exportcert -keystore "$GITHUB_WORKSPACE/partly.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS" | openssl dgst -sha256 | awk '{print toupper($2)}')
+          test -n "$APK_CERT"
+          test "$APK_CERT" = "$KEY_CERT" || { echo "APK signer does not match configured release key"; exit 1; }
+
+          jarsigner -verify "$AAB" >/dev/null
+          AAB_CERT=$(keytool -printcert -jarfile "$AAB" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-F:]+).*/\1/p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          test -n "$AAB_CERT"
+          test "$AAB_CERT" = "$KEY_CERT" || { echo "AAB signer does not match configured release key"; exit 1; }
+
+          BADGING=$("$AAPT" dump badging "$APK")
+          APP_ID=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)
+          APK_VERSION_CODE=$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)
+          test "$APP_ID" = "com.partspicker.app"
+          test "$APK_VERSION_CODE" = "$VERSION_CODE"
+          echo "Verified APK/AAB: package=$APP_ID versionCode=$APK_VERSION_CODE signerSha256=$KEY_CERT"
+
+      - name: Name release artifacts
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "parts-picker-${VERSION_NAME}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "parts-picker-${VERSION_NAME}.aab"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag_name }}
+          name: Parts Picker ${{ steps.release_meta.outputs.version_name }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            parts-picker-${{ steps.version.outputs.version }}.apk
+            parts-picker-${{ steps.version.outputs.version }}.aab
+ | sort -V | tail -n 1 || true)
             LATEST_TAG="${LATEST_TAG:-v1.0.0}"
             BASE_VER="${LATEST_TAG#v}"
             if [[ "$BASE_VER" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
