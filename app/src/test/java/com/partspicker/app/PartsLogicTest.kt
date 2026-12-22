@@ -76,3 +76,23 @@ class UpdateVersionComparisonTest {
         assertFalse(isNewerVersion("latest", "1.2.129"))
     }
 }
+
+
+class RemoteEndpointValidationTest {
+    @Test
+    fun appsScriptEndpointMustBeCanonicalHttpsDeployment() {
+        assertTrue(isAllowedAppsScriptUrl("https://script.google.com/macros/s/AKfycbx123/exec"))
+        assertFalse(isAllowedAppsScriptUrl("http://script.google.com/macros/s/AKfycbx123/exec"))
+        assertFalse(isAllowedAppsScriptUrl("https://evil.example/macros/s/AKfycbx123/exec"))
+        assertFalse(isAllowedAppsScriptUrl("https://script.google.com.evil.example/macros/s/AKfycbx123/exec"))
+        assertFalse(isAllowedAppsScriptUrl("https://script.google.com/macros/s/AKfycbx123/exec?token=secret"))
+    }
+
+    @Test
+    fun spreadsheetLinksMustUseHttpsGoogleSheetsHost() {
+        assertTrue(isValidGoogleSheetsUrl("https://docs.google.com/spreadsheets/d/abc_123/edit#gid=42"))
+        assertFalse(isValidGoogleSheetsUrl("http://docs.google.com/spreadsheets/d/abc_123/edit"))
+        assertFalse(isValidGoogleSheetsUrl("https://evil.example/spreadsheets/d/abc_123/edit"))
+        assertFalse(isValidGoogleSheetsUrl("https://docs.google.com.evil.example/spreadsheets/d/abc_123/edit"))
+    }
+}
