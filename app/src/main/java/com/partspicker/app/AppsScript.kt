@@ -11,8 +11,6 @@ fun isValidGoogleSheetsUrl(value: String): Boolean = try {
         uri.host.equals("docs.google.com", ignoreCase = true) &&
         uri.userInfo == null &&
         (uri.port == -1 || uri.port == 443) &&
-        uri.query == null &&
-        uri.fragment?.let { it.isNotBlank() } != false &&
         sheetIdOf(uri.path) != null
 } catch (_: Exception) {
     false
@@ -242,7 +240,7 @@ function addRow_(sh, cols, vals) {
       cell.setValue(Number(s));
     } else {
       cell.setNumberFormat('@');
-      cell.setValue(/^[\\s]*[=+\\-@]/.test(s) ? "'" + s : s);
+      cell.setValue(/^[\s]*[=+\-@]/.test(s) ? "'" + s : s);
     }
     written++;
   }
