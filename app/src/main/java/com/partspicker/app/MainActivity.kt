@@ -152,6 +152,7 @@ fun PartsPickerApp(
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var showSheets by rememberSaveable { mutableStateOf(false) }
             var showDatabase by rememberSaveable { mutableStateOf(false) }
+            var showBumperCatalog by rememberSaveable { mutableStateOf(false) }
             var showLocations by rememberSaveable { mutableStateOf(false) }
             val completeOnboarding = {
                 context.getSharedPreferences("parts_picker", android.content.Context.MODE_PRIVATE)
@@ -160,13 +161,14 @@ fun PartsPickerApp(
             }
             val listState = rememberLazyListState()
 
-            BackHandler(enabled = showOnboarding || showSettings || showSheets || showDatabase || showLocations || vm.searchQuery.isNotBlank()) {
+            BackHandler(enabled = showOnboarding || showSettings || showSheets || showDatabase || showLocations || showBumperCatalog || vm.searchQuery.isNotBlank()) {
                 if (showOnboarding) completeOnboarding()
                 else if (showSettings || showSheets || showDatabase || showLocations) {
                     showSettings = false
                     showSheets = false
                     showDatabase = false
                     showLocations = false
+                    showBumperCatalog = false
                 } else {
                     vm.searchQuery = ""
                 }
@@ -177,6 +179,7 @@ fun PartsPickerApp(
                 showSettings -> SettingsScreen(vm, onBack = { showSettings = false }, onExportBackup, onImportBackup)
                 showSheets -> SheetsScreen(vm, onBack = { showSheets = false })
                 showDatabase -> DatabaseScreen(vm, onBack = { showDatabase = false }, onScan = onScan)
+                showBumperCatalog -> BumperCatalogScreen(vm, onBack = { showBumperCatalog = false })
                 showLocations -> LocationsScreen(vm, onBack = { showLocations = false })
                 else -> MainScreen(
                     vm,
@@ -184,7 +187,8 @@ fun PartsPickerApp(
                     onOpenSheets = { showSheets = true },
                     onOpenSettings = { showSettings = true },
                     onOpenDatabase = { showDatabase = true },
-                    onOpenLocations = { showLocations = true }
+                    onOpenLocations = { showLocations = true },
+                    onOpenBumperCatalog = { showBumperCatalog = true }
                 )
             }
 
