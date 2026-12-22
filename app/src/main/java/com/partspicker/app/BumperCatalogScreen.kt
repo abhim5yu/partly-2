@@ -1,6 +1,9 @@
 package com.partspicker.app
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +115,7 @@ fun BumperCatalogScreen(vm: PartsViewModel, onBack: () -> Unit) {
                     val extras = listOfNotNull(if (b.drl) "DRL" else null, if (b.skidPlate) "Skid plate" else null, if (b.accentCutouts) "Accent cutouts" else null, if (b.towHookCap) "Tow-hook cap" else null)
                     if (extras.isNotEmpty()) Text(extras.joinToString(" · "), color = c.muted, fontSize = 12.sp)
                     if (b.notes.isNotBlank()) Text(b.notes, color = c.text, fontSize = 13.sp)
+                    if (b.photoUri.isNotBlank()) Text("Photo reference attached", color = c.accent, fontSize = 11.sp)
                     HorizontalDivider(color = c.line)
                     Text("Tap to edit", color = c.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
@@ -140,6 +144,14 @@ private fun BumperEntryForm(initial: BumperEntry, onCancel: () -> Unit, onSave: 
     var accent by remember(initial.id) { mutableStateOf(initial.accentCutouts) }
     var tow by remember(initial.id) { mutableStateOf(initial.towHookCap) }
     var notes by remember(initial.id) { mutableStateOf(initial.notes) }
+    var photoUri by remember(initial.id) { mutableStateOf(initial.photoUri) }
+    val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            photoUri = uri.toString()
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -164,8 +176,10 @@ private fun BumperEntryForm(initial: BumperEntry, onCancel: () -> Unit, onSave: 
         ToggleRow("Accent cutouts", accent) { accent = it }
         ToggleRow("Towing hook cap included", tow) { tow = it }
         PillField(notes, { notes = it }, "Notes / visual reference", Modifier.fillMaxWidth(), forceUppercase = false)
+        PillButton(if (photoUri.isBlank()) "Attach photo reference" else "Change attached photo", { photoPicker.launch(arrayOf("image/*")) }, Modifier.fillMaxWidth(), container = c.surface2, content = c.text)
+        if (photoUri.isNotBlank()) Text("Photo saved with this entry", color = c.muted, fontSize = 11.sp)
         PillButton("Save bumper entry", {
-            onSave(initial.copy(make = make, model = model, yearRange = years, generation = generation, chassisCode = chassis, trim = trim, pieceType = piece, partNumber = pn, finish = finish, sensorHoles = sensors, frontCamera = camera, fogLamp = fog, drl = drl, skidPlate = skid, accentCutouts = accent, towHookCap = tow, notes = notes))
+            onSave(initial.copy(make = make, model = model, yearRange = years, generation = generation, chassisCode = chassis, trim = trim, pieceType = piece, partNumber = pn, finish = finish, sensorHoles = sensors, frontCamera = camera, fogLamp = fog, drl = drl, skidPlate = skid, accentCutouts = accent, towHookCap = tow, notes = notes, photoUri = photoUri))
         }, Modifier.fillMaxWidth())
         if (initial.partNumber.isNotBlank()) PillButton("Delete entry", { onDelete(initial.id) }, Modifier.fillMaxWidth(), container = c.surface2, content = c.error)
     }
