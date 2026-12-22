@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,14 +48,16 @@ fun BumperCatalogScreen(vm: PartsViewModel, onBack: () -> Unit) {
     var sensorsOnly by rememberSaveable { mutableStateOf(false) }
     val c = LocalAppColors.current
     val current = vm.bumperEntries.firstOrNull { it.id == editing }
+    val formEntry = remember(editing, current) { current ?: emptyBumperEntry() }
 
     BackHandler(enabled = editing != null) { editing = null }
 
     if (editing != null) {
         BumperEntryForm(
-            initial = current ?: emptyBumperEntry(),
+            initial = formEntry,
             onCancel = { editing = null },
-            onSave = { vm.saveBumperEntry(it); editing = null }
+            onSave = { vm.saveBumperEntry(it); editing = null },
+            onDelete = { vm.deleteBumperEntry(it); editing = null }
         )
         return
     }
@@ -118,7 +121,7 @@ fun BumperCatalogScreen(vm: PartsViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun BumperEntryForm(initial: BumperEntry, onCancel: () -> Unit, onSave: (BumperEntry) -> Unit) {
+private fun BumperEntryForm(initial: BumperEntry, onCancel: () -> Unit, onSave: (BumperEntry) -> Unit, onDelete: (String) -> Unit) {
     val c = LocalAppColors.current
     var make by remember(initial.id) { mutableStateOf(initial.make) }
     var model by remember(initial.id) { mutableStateOf(initial.model) }
@@ -164,7 +167,7 @@ private fun BumperEntryForm(initial: BumperEntry, onCancel: () -> Unit, onSave: 
         PillButton("Save bumper entry", {
             onSave(initial.copy(make = make, model = model, yearRange = years, generation = generation, chassisCode = chassis, trim = trim, pieceType = piece, partNumber = pn, finish = finish, sensorHoles = sensors, frontCamera = camera, fogLamp = fog, drl = drl, skidPlate = skid, accentCutouts = accent, towHookCap = tow, notes = notes))
         }, Modifier.fillMaxWidth())
-        if (initial.partNumber.isNotBlank()) PillButton("Delete entry", { onSave(initial.copy(make = "", model = "", partNumber = "")) }, Modifier.fillMaxWidth(), container = c.surface2, content = c.error)
+        if (initial.partNumber.isNotBlank()) PillButton("Delete entry", { onDelete(initial.id) }, Modifier.fillMaxWidth(), container = c.surface2, content = c.error)
     }
 }
 
@@ -173,7 +176,7 @@ private fun ChoiceRow(label: String, selected: String, choices: List<String>, on
     val c = LocalAppColors.current
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             choices.forEach { value ->
                 FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(value, fontSize = 10.sp) })
             }
