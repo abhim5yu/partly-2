@@ -4,6 +4,20 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.net.URI
+
+/** Accept only the canonical Google Apps Script web-app deployment URL. */
+internal fun isAllowedAppsScriptUrl(value: String): Boolean = try {
+    val uri = URI(value.trim())
+    uri.scheme.equals("https", ignoreCase = true) &&
+        uri.host.equals("script.google.com", ignoreCase = true) &&
+        uri.userInfo == null &&
+        (uri.port == -1 || uri.port == 443) &&
+        uri.path.matches(Regex("/macros/s/[^/]+/exec/?")) &&
+        uri.query == null && uri.fragment == null
+} catch (_: Exception) {
+    false
+}
 
 /** HTTP transport for the Google Apps Script bridge. Calls are made from Dispatchers.IO. */
 class SheetsRepository {
@@ -14,10 +28,10 @@ class SheetsRepository {
         val body = params.entries.joinToString("&") {
             URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
         }
-        val endpoint = URL(base)
-        require(endpoint.protocol.equals("https", ignoreCase = true)) {
-            "Use a secure HTTPS Google Apps Script URL."
+        require(isAllowedAppsScriptUrl(base)) {
+            "Use the HTTPS web-app URL from script.google.com."
         }
+        val endpoint = URL(base)
         val connection = endpoint.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
