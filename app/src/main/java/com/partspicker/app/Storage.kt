@@ -117,6 +117,33 @@ class Storage(context: Context) {
             }))
     })
 
+
+    fun loadBumperEntries(): List<BumperEntry> = readArray(KEY_BUMPERS) { o ->
+        BumperEntry(
+            id = o.getString("id"), make = o.optString("make"), model = o.optString("model"),
+            yearRange = o.optString("yearRange"), generation = o.optString("generation"),
+            chassisCode = o.optString("chassisCode"), trim = o.optString("trim"),
+            pieceType = o.optString("pieceType"), partNumber = o.optString("partNumber"),
+            finish = o.optString("finish"), sensorHoles = o.optString("sensorHoles"),
+            frontCamera = o.optBoolean("frontCamera"), fogLamp = o.optString("fogLamp"),
+            drl = o.optBoolean("drl"), skidPlate = o.optBoolean("skidPlate"),
+            accentCutouts = o.optBoolean("accentCutouts"), towHookCap = o.optBoolean("towHookCap"),
+            notes = o.optString("notes")
+        )
+    } ?: emptyList()
+
+    fun saveBumperEntries(list: List<BumperEntry>) = writeArray(KEY_BUMPERS, list.map { b ->
+        JSONObject().put("id", b.id).put("make", b.make).put("model", b.model)
+            .put("yearRange", b.yearRange).put("generation", b.generation)
+            .put("chassisCode", b.chassisCode).put("trim", b.trim)
+            .put("pieceType", b.pieceType).put("partNumber", b.partNumber)
+            .put("finish", b.finish).put("sensorHoles", b.sensorHoles)
+            .put("frontCamera", b.frontCamera).put("fogLamp", b.fogLamp)
+            .put("drl", b.drl).put("skidPlate", b.skidPlate)
+            .put("accentCutouts", b.accentCutouts).put("towHookCap", b.towHookCap)
+            .put("notes", b.notes)
+    })
+
     /** The Google Apps Script web-app URL that lets the app read/write the sheets. */
     fun loadScriptUrl(): String = prefs.getString(KEY_SCRIPT_URL, "") ?: ""
 
@@ -169,7 +196,7 @@ class Storage(context: Context) {
     /** Exports local parts data and preferences, never Google Sheets connection details. */
     fun exportBundle(): String {
         val values = listOf(
-            KEY_PARTS, KEY_PART_DATABASE, KEY_LOCATIONS, KEY_MODELS, KEY_IGNORED, KEY_THEME, KEY_NAV_GLASS
+            KEY_PARTS, KEY_PART_DATABASE, KEY_LOCATIONS, KEY_MODELS, KEY_BUMPERS, KEY_IGNORED, KEY_THEME, KEY_NAV_GLASS
         ).mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
         return BackupCodec.exportBundle(values)
     }
@@ -187,6 +214,7 @@ class Storage(context: Context) {
         const val KEY_PART_DATABASE = "partsPickerDatabase"
         const val KEY_LOCATIONS = "partsPickerLocations"
         const val KEY_MODELS = "partsPickerModelCodes"
+        const val KEY_BUMPERS = "partsPickerBumperCatalog"
         const val KEY_SHEETS = "partsPickerSheetLinks"
         const val KEY_IGNORED = "partsPickerIgnoredDuplicates"
         const val KEY_THEME = "partsPickerTheme"
