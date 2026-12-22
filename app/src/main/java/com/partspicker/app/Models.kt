@@ -19,6 +19,28 @@ data class LocationItem(val id: String, val value: String, val group: String)
 
 data class ModelCode(val id: String, val code: String, val model: String)
 
+/** Locally saved OEM bumper/trim fitment record. */
+data class BumperEntry(
+    val id: String,
+    val make: String,
+    val model: String,
+    val yearRange: String,
+    val generation: String,
+    val chassisCode: String,
+    val trim: String,
+    val pieceType: String,
+    val partNumber: String,
+    val finish: String,
+    val sensorHoles: String,
+    val frontCamera: Boolean,
+    val fogLamp: String,
+    val drl: Boolean,
+    val skidPlate: Boolean,
+    val accentCutouts: Boolean,
+    val towHookCap: Boolean,
+    val notes: String
+)
+
 /**
  * One input box for a sheet: its display name, which sheet column (1 = A, 2 = B, ...) it
  * fills, and a stable id used to track it (never shown anywhere in the UI).
