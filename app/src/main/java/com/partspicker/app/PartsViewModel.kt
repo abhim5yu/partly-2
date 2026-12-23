@@ -301,10 +301,15 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
+        if (parts.any { partKey(it.partNumber) == partKey(pn) && locationKey(it.location) == locationKey(loc) }) {
+            formError = "This part number is already in this location."
+            return
+        }
+
         val elsewhere = parts
-            .filter { it.partNumber.equals(pn, true) && !it.location.equals(loc, true) }
+            .filter { partKey(it.partNumber) == partKey(pn) && locationKey(it.location) != locationKey(loc) }
             .map { it.location }
-            .distinctBy { it.lowercase() }
+            .distinctBy { locationKey(it) }
         // When the location is locked, don't interrupt with "this part is already
         // elsewhere, add it here too?" either — just add it straight away, same as
         // the existing-part-at-this-location prompt below.
@@ -316,7 +321,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun continueAdd(pn: String, loc: String) {
-        val existing = parts.firstOrNull { it.location.equals(loc, true) }
+        if (parts.any { partKey(it.partNumber) == partKey(pn) && locationKey(it.location) == locationKey(loc) }) {
+            formError = "This part number is already in this location."
+            return
+        }
+        val existing = parts.firstOrNull { locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn) }
         // When the location is locked, the user is deliberately adding several parts
         // to the same location in a row — skip the "already has a part here" prompt
         // and just add it straight away instead of asking every time.
@@ -328,6 +337,16 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun finalizeAdd(pn: String, loc: String) {
+        if (parts.any { partKey(it.partNumber) == partKey(pn) && locationKey(it.location) == locationKey(loc) }) {
+            formError = "This part number is already in this location."
+            return
+        }
+        val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(loc) }?.singlePartOnly == true
+        val occupant = parts.firstOrNull { locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn) }
+        if (restricted && occupant != null) {
+            formError = "This location allows only one part number (${occupant.partNumber})."
+            return
+        }
         upsertDatabasePart(pn, markUsed = true)
         parts = parts + Part(PartsLogic.makeId(), pn, loc)
         storage.saveParts(parts)
@@ -458,6 +477,10 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val loc = location.trim()
         if (pn.isEmpty() || loc.isEmpty()) return false
         val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(loc) }?.singlePartOnly == true
+        val duplicateAssignment = parts.any {
+            it.id != id && locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) == partKey(pn)
+        }
+        if (duplicateAssignment) return false
         val conflict = parts.firstOrNull {
             it.id != id && locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn)
         }
@@ -598,7 +621,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             }
             val loc = row.location.trim()
             if (loc.isNotBlank()) {
-                if (locationList.none { it.value.equals(loc, ignoreCase = true) }) {
+                if (locationList.none { locationKey(it.value) == locationKey(loc) }) {
                     locationList.add(LocationItem(PartsLogic.makeId(), loc, "Other locations"))
                     newLocations++
                 }
@@ -635,11 +658,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addLocations(codes: List<String>, group: String): Pair<Int, Int> {
-        val existing = locations.map { it.value.lowercase() }.toHashSet()
+        val existing = locations.map { locationKey(it.value) }.toHashSet()
         val fresh = ArrayList<LocationItem>()
         var skipped = 0
         codes.forEach { code ->
-            if (!existing.add(code.lowercase())) {
+            if (!existing.add(locationKey(code))) {
                 skipped++
             } else {
                 fresh.add(LocationItem(PartsLogic.makeId(), code, group))
