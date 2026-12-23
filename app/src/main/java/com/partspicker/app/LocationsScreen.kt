@@ -144,21 +144,46 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                         Modifier.padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth()
                             .clip(RoundedCornerShape(22.dp)).background(c.surface)
                             .clickable { openGroups[name] = !expanded }
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(if (expanded) "−" else "+", color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(name, Modifier.weight(1f).padding(start = 12.dp), color = c.text, fontWeight = FontWeight.ExtraBold)
-                        Text("(${items.size})", color = c.muted)
-                        Text(
-                            "Delete",
-                            Modifier.padding(start = 12.dp).clip(CircleShape)
-                                .clickable { confirmRangeDelete = true }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            color = c.error,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Column(
+                            Modifier.weight(1f).padding(start = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(name, color = c.text, fontWeight = FontWeight.ExtraBold)
+                            Text("(${items.size} locations)", color = c.muted, fontSize = 11.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("One part only", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Switch(
+                                checked = items.all { it.singlePartOnly },
+                                onCheckedChange = { enabled ->
+                                    if (!vm.setLocationGroupSinglePart(items.map { it.id }.toSet(), enabled)) {
+                                        locationRuleStatus = "Cannot enable this group: at least one location already contains different part numbers."
+                                    } else {
+                                        locationRuleStatus = ""
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    if (expanded) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 28.dp, end = 24.dp, top = 2.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Delete range",
+                                Modifier.clip(CircleShape).clickable { confirmRangeDelete = true }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                color = c.error,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                     if (confirmRangeDelete) AlertDialog(
                         onDismissRequest = { confirmRangeDelete = false },
@@ -177,22 +202,12 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                         Row(
                             Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp)).background(c.surface2)
-                                .padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(loc.value, Modifier.weight(1f), color = c.text, fontWeight = FontWeight.SemiBold)
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("One part only", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                Switch(
-                                    checked = loc.singlePartOnly,
-                                    onCheckedChange = { enabled ->
-                                        if (!vm.setLocationSinglePart(loc.id, enabled)) {
-                                            locationRuleStatus = "Cannot restrict ${loc.value}: it already contains different part numbers."
-                                        } else {
-                                            locationRuleStatus = ""
-                                        }
-                                    }
-                                )
+                            if (loc.singlePartOnly) {
+                                Text("Single part", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
