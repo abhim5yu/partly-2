@@ -174,11 +174,25 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                             Text(if (expanded) "−" else "+", color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Column(
                                 Modifier.weight(1f).padding(start = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(name, color = scheme.onSurface, fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("(${items.size} locations)", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("(${items.size} locations)", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                                    Row(
+                                        Modifier.heightIn(min = 48.dp).clip(CircleShape)
+                                            .background(scheme.errorContainer.copy(alpha = 0.25f))
+                                            .clickable { confirmRangeDelete = true }
+                                            .padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Delete, contentDescription = null,
+                                            tint = scheme.onErrorContainer, modifier = Modifier.size(15.dp))
+                                        Text("Delete", color = scheme.onErrorContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("One part only", color = scheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -192,18 +206,6 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                                         }
                                     }
                                 )
-                            }
-                            Box(
-                                Modifier.padding(start = 4.dp).size(48.dp).clip(CircleShape)
-                                    .background(scheme.errorContainer.copy(alpha = 0.25f))
-                                    .clickable { confirmRangeDelete = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete range",
-                                        tint = scheme.onErrorContainer, modifier = Modifier.size(16.dp))
-                                    Text("Delete", color = scheme.onErrorContainer, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
                             }
                         }
                         if (expanded) {
@@ -237,8 +239,10 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                                             Text(
                                                 formattedCode,
                                                 Modifier.weight(1f),
-                                                fontSize = 14.sp,
-                                                fontFeatureSettings = "tnum"
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontSize = 14.sp,
+                                                    fontFeatureSettings = "tnum"
+                                                )
                                             )
                                             IconButton(
                                                 onClick = { confirmLocationDelete = true },
