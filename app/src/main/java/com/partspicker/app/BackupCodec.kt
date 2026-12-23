@@ -51,11 +51,44 @@ object BackupCodec {
             }
 
             require(output.isNotEmpty()) { "This backup contains no supported data." }
+            validatePartAssignments(output)
             return output
         } catch (e: IllegalArgumentException) {
             throw e
         } catch (e: Exception) {
             throw IllegalArgumentException("This backup file is invalid.", e)
+        }
+    }
+
+    private fun normalize(value: String): String =
+        value.trim().uppercase().replace(Regex("\\s+"), "")
+
+    private fun validatePartAssignments(values: Map<String, String>) {
+        val rawParts = values[Storage.KEY_PARTS] ?: return
+        val rawLocations = values[Storage.KEY_LOCATIONS] ?: return
+        val partRows = JSONArray(rawParts)
+        val locationRows = JSONArray(rawLocations)
+        val restrictedLocations = buildSet {
+            for (i in 0 until locationRows.length()) {
+                val item = locationRows.getJSONObject(i)
+                if (item.optBoolean("singlePartOnly", false)) add(normalize(item.getString("value")))
+            }
+        }
+        val assignments = HashSet<String>()
+        val occupants = HashMap<String, String>()
+        for (i in 0 until partRows.length()) {
+            val item = partRows.getJSONObject(i)
+            val pn = normalize(item.getString("partNumber"))
+            val loc = normalize(item.getString("location"))
+            require(assignments.add("$pn|$loc")) {
+                "Backup contains the same part number more than once in one location."
+            }
+            if (loc in restrictedLocations) {
+                val previous = occupants.putIfAbsent(loc, pn)
+                require(previous == null || previous == pn) {
+                    "Backup has more than one part number in a One Part Only location."
+                }
+            }
         }
     }
 
