@@ -115,7 +115,7 @@ class Storage(context: Context) {
         prefs.edit().putString(KEY_NAV_GLASS, value.toString()).apply()
     }
 
-    /** Exports local parts data and preferences, never Google Sheets connection details. */
+    /** Exports supported local parts data and appearance preferences. */
     fun exportBundle(): String {
         val values = listOf(
             KEY_PARTS, KEY_PART_DATABASE, KEY_LOCATIONS, KEY_MODELS, KEY_IGNORED, KEY_THEME, KEY_NAV_GLASS
