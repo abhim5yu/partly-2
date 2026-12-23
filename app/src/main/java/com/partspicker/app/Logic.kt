@@ -221,14 +221,45 @@ object PartsLogic {
 
         var letters: List<Char>? = null
         if (hasFrom && hasTo) {
-            val single = Regex("^[A-Za-z]$")
-            if (!single.matches(letterFrom) || !single.matches(letterTo)) {
-                return RangeResult(error = "Letters must be a single A-Z character.")
+            val from = letterFrom.trim().uppercase()
+            val to = letterTo.trim().uppercase()
+            val letterOnly = Regex("^[A-Z]$")
+            val numbered = Regex("^([A-Z])(\\d{1,3})$")
+            when {
+                letterOnly.matches(from) && letterOnly.matches(to) -> {
+                    val c1 = from[0]
+                    val c2 = to[0]
+                    if (c2 < c1) return RangeResult(error = "The end letter must come at or after the start letter.")
+                    letters = (c1..c2).map { it.toString() }.let { values ->
+                        // Preserve the existing letter-range generation path below.
+                        values.map { it[0] }
+                    }
+                }
+                numbered.matches(from) && numbered.matches(to) -> {
+                    val m1 = numbered.matchEntire(from)!!
+                    val m2 = numbered.matchEntire(to)!!
+                    if (m1.groupValues[1] != m2.groupValues[1]) {
+                        return RangeResult(error = "Numbered suffixes must use the same letter (e.g. E1 to E3).")
+                    }
+                    val n1 = m1.groupValues[2].toInt()
+                    val n2 = m2.groupValues[2].toInt()
+                    if (n2 < n1) return RangeResult(error = "The end suffix number must be at or after the start.")
+                    val suffixes = (n1..n2).map { m1.groupValues[1] + it.toString().padStart(m1.groupValues[2].length, '0') }
+                    val numericCount = numEnd - numStart + 1
+                    if (numericCount * suffixes.size > MAX_RANGE_SIZE) {
+                        return RangeResult(error = "That range is too large — max $MAX_RANGE_SIZE locations at a time.")
+                    }
+                    val codes = ArrayList<String>()
+                    var n = numStart
+                    while (n <= numEnd) {
+                        val base = prefix + n.toString().padStart(width, '0') + suffix
+                        suffixes.forEach { codes.add(base + it) }
+                        n++
+                    }
+                    return RangeResult(codes = codes)
+                }
+                else -> return RangeResult(error = "Use A to Z, or numbered suffixes such as E1 to E3.")
             }
-            val c1 = letterFrom.uppercase()[0]
-            val c2 = letterTo.uppercase()[0]
-            if (c2 < c1) return RangeResult(error = "The end letter must come at or after the start letter.")
-            letters = (c1..c2).toList()
         }
 
         val numericCount = numEnd - numStart + 1
