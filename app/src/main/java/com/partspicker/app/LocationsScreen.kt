@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -80,9 +81,8 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
         Box(Modifier.fillMaxSize().background(c.bg).glassBackdropSource(backdrop)) {
             LazyColumn(
                 modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth()
-                    .fillMaxHeight().padding(top = 28.dp),
+                    .fillMaxHeight().padding(top = 28.dp).windowInsetsPadding(WindowInsets.navigationBars),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
-                contentWindowInsets = WindowInsets.navigationBars,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "locations-title") {
