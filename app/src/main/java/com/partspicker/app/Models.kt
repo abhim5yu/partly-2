@@ -15,7 +15,7 @@ data class SavedPart(
     val activityAt: Long get() = maxOf(addedAt, editedAt, lastUsedAt)
 }
 
-data class LocationItem(val id: String, val value: String, val group: String)
+data class LocationItem(val id: String, val value: String, val group: String, val singlePartOnly: Boolean = false)
 
 data class ModelCode(val id: String, val code: String, val model: String)
 
