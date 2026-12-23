@@ -1,37 +1,18 @@
 # Parts Picker
 
-Parts Picker is an Android app for keeping part numbers connected to their storage locations and for entering or viewing stock-taking data in Google Sheets.
+Parts Picker is an Android app for keeping part numbers connected to their storage locations.
 
-## What it does
+## Features
 
-- **Find parts quickly** — search by part number or location.
-- **Browse locations** — saved locations are grouped and sorted in natural alphanumeric order.
-- **Save part details** — keep a part number, its location, and an optional variant together.
-- **Spot duplicates** — identify part numbers saved in more than one location, with controls for handling duplicate entries.
-- **Manage location codes** — add individual locations or generate a sequence from a start and end code.
-- **Decode model codes** — maintain your own short-code-to-model-name list.
-- **Work with Google Sheets** — connect spreadsheets through a Google Apps Script web app, configure custom input fields, add or edit entries, and view sheet contents inside the app.
-- **Back up your data** — export and restore an app backup as a JSON file.
-- **Personalize the interface** — choose automatic, light, or dark appearance and adjust the navigation bar transparency.
-- **Check for updates** — the app can check the GitHub Releases page for a newer version.
+- Maintain a searchable parts and locations inventory.
+- Manage a canonical part-number database and model-code mappings.
+- Scan barcodes and review scanned values before adding them.
+- Detect duplicate part numbers and manage appearance preferences.
+- Export and restore local inventory backups.
 
 ## Data and privacy
 
-Parts, locations, model-code mappings, sheet links, and app preferences are stored locally on the device. Google Sheets features require the user to configure their own spreadsheet and Apps Script deployment. Data entered through that integration is sent to the connected spreadsheet.
-
-Keep backup files private because they can contain your saved app data. Review the app's current backup behavior before sharing a backup with anyone.
-
-## Google Sheets connection
-
-The Sheets feature uses a Google Apps Script web app as a bridge between Parts Picker and a spreadsheet. The script is generated from the app's Sheets setup screen and must be deployed in the user's Google account. The spreadsheet must be accessible to that script deployment.
-
-## Project details
-
-- Platform: Android
-- Language: Kotlin
-- UI: Jetpack Compose and Material 3
-- Application ID: `com.partspicker.app`
-- Minimum Android version: Android 7.0 (API 24)
+Parts, locations, model-code mappings, and app preferences are stored locally on the device. Backups contain supported local inventory and appearance data.
 
 ## Download
 
