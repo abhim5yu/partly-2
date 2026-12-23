@@ -400,6 +400,7 @@ private fun EditPartRow(vm: PartsViewModel, p: Part) {
     var pn by remember(p.id) { mutableStateOf(p.partNumber) }
     var loc by remember(p.id) { mutableStateOf(p.location) }
     var variant by remember(p.id) { mutableStateOf(p.variant) }
+    var saveError by remember(p.id) { mutableStateOf("") }
 
     Column(
         Modifier
@@ -431,9 +432,15 @@ private fun EditPartRow(vm: PartsViewModel, p: Part) {
                 modifier = Modifier.weight(1f)
             )
         }
+        if (saveError.isNotBlank()) {
+            Text(saveError, color = c.error, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("Cancel", onClick = vm::stopEditingPart, modifier = Modifier.weight(1f), container = c.surface, content = c.text)
-            PillButton("Save", onClick = { vm.updatePart(p.id, pn, loc, variant) }, modifier = Modifier.weight(1f))
+            PillButton("Save", onClick = {
+                saveError = if (vm.updatePart(p.id, pn, loc, variant)) "" else
+                    "That location is restricted to one different part number."
+            }, modifier = Modifier.weight(1f))
         }
     }
 }
