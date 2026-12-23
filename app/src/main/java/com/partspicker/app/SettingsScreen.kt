@@ -672,177 +672,251 @@ private fun LocationRow(loc: LocationItem, last: Boolean, onDelete: () -> Unit) 
 @Composable
 fun ModelCodesSheet(vm: PartsViewModel, onDismiss: () -> Unit) {
     val c = LocalAppColors.current
+    val clipboard = LocalClipboardManager.current
     var code by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var bulk by remember { mutableStateOf("") }
     var bulkStatus by remember { mutableStateOf("") }
+    var bulkOpen by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<String?>(null) }
 
+    val obsidian = Color(0xFF0E0E10)
+    val charcoal = Color(0xFF18181B)
+    val border = Color(0xFF2A2A30)
+    val hairline = Color(0xFF222226)
+    val alabaster = Color(0xFFF4F4F6)
+    val slate = Color(0xFF8E8E98)
+    val coral = Color(0xFFFF6B4A)
+    val badge = Color(0xFF232329)
+    val count = vm.modelCodes.size
     val bulkResult = remember(bulk) { if (bulk.isBlank()) null else PartsLogic.parseBulkModelLines(bulk) }
     val bulkRows = bulkResult?.rows ?: emptyList()
-    val bulkPreview = if (bulkResult != null && bulkRows.isNotEmpty()) {
-        val sample = bulkRows.take(3).joinToString(", ") { it.first + "→" + it.second }
-        "${bulkRows.size} line${if (bulkRows.size == 1) "" else "s"} ready: $sample" +
-            (if (bulkRows.size > 3) ", …" else "") +
-            (if (bulkResult.skipped > 0) " (${bulkResult.skipped} line${if (bulkResult.skipped == 1) "" else "s"} skipped)" else "")
+    val bulkPreview = if (bulkRows.isNotEmpty()) {
+        "${bulkRows.size} lines ready" + if (bulkResult?.skipped ?: 0 > 0) " • ${bulkResult?.skipped} skipped" else ""
     } else ""
-    val bulkError = if (bulkResult != null && bulkRows.isEmpty()) "No valid \"code, model\" lines found." else ""
-
+    
     AppSheet(onDismiss = onDismiss) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                "Model codes", Modifier.padding(horizontal = 4.dp),
-                color = c.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.9).sp
-            )
-            IconBtn(Icons.Filled.Close, "Close", onDismiss, background = c.surface2)
-        }
-
         Column(
-            Modifier.fillMaxWidth().clip(Radius).background(c.surface2).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(obsidian)
+                .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
             Row(
+                Modifier.fillMaxWidth().padding(bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text("Model codes", color = alabaster, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
+                Box(Modifier.clip(CircleShape).background(Color(0xFF1E1E24)).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    Text("$count codes", color = slate, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(charcoal)
+                            .clickable(role = Role.Button, onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) { Text("×", color = alabaster, fontSize = 25.sp, lineHeight = 25.sp) }
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(charcoal)
+                    .then(Modifier)
+                    .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PillField(
-                    value = code, onValueChange = { code = it }, placeholder = "Code e.g. CC",
-                    modifier = Modifier.weight(1f), mono = true, fontWeight = FontWeight.Bold,
-                    background = c.surface, horizontalPadding = 16.dp, imeAction = ImeAction.Next
-                )
-                SwapButton(
-                    onClick = { val t = code; code = model; model = t },
-                    background = c.surface
-                )
-                PillField(
-                    value = model, onValueChange = { model = it }, placeholder = "Model e.g. SONET",
-                    modifier = Modifier.weight(1.8f), background = c.surface, horizontalPadding = 16.dp,
-                    imeAction = ImeAction.Done,
-                    onImeAction = {
-                        val err = vm.addModelCode(code, model)
-                        error = err ?: ""
-                        if (err == null) { code = ""; model = "" }
+                Column(Modifier.weight(0.35f).padding(start = 3.dp)) {
+                    Text("CODE", color = slate, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    BasicTextField(
+                        value = code, onValueChange = { code = it; error = "" },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = alabaster, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(coral),
+                        decorationBox = { inner -> Box {
+                            if (code.isEmpty()) Text("e.g. Q6", color = slate, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                            inner()
+                        } }
+                    )
+                }
+                Box(Modifier.width(1.dp).height(38.dp).background(border))
+                Column(Modifier.weight(0.65f).padding(start = 3.dp)) {
+                    Text("MODEL NAME", color = slate, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    BasicTextField(
+                        value = model, onValueChange = { model = it; error = "" },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = alabaster, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(coral),
+                        decorationBox = { inner -> Box {
+                            if (model.isEmpty()) Text("e.g. SONET", color = slate, fontSize = 13.sp)
+                            inner()
+                        } }
+                    )
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(coral)
+                        .clickable(role = Role.Button) {
+                            val err = vm.addModelCode(code, model)
+                            error = err ?: ""
+                            if (err == null) { code = ""; model = "" }
+                        }.padding(horizontal = 15.dp, vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("Add", color = Color(0xFF0E0E10), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(badge)
+                        .clickable(role = Role.Button) { bulkOpen = true },
+                    contentAlignment = Alignment.Center
+                ) { Text("▤", color = alabaster, fontSize = 19.sp) }
+            }
+            if (error.isNotBlank()) Text(error, Modifier.padding(top = 7.dp, start = 4.dp), color = coral, fontSize = 11.sp)
+
+            Row(
+                Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("SAVED MODEL CODES", color = slate, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                contentPadding = PaddingValues(bottom = 10.dp)
+            ) {
+                itemsIndexed(vm.modelCodes, key = { _, item -> item.id }) { index, item ->
+                    ModelCodeRowSwiss(
+                        m = item,
+                        highlighted = index == 0,
+                        editing = editingId == item.id,
+                        onEdit = { editingId = item.id },
+                        onCancel = { editingId = null },
+                        onSave = { newCode, newModel ->
+                            if (vm.updateModelCode(item.id, newCode, newModel)) editingId = null
+                            else error = "That code already exists or the values are invalid."
+                        },
+                        onDelete = { vm.deleteModelCode(item.id) },
+                        colors = listOf(obsidian, charcoal, border, hairline, alabaster, slate, coral, badge)
+                    )
+                }
+                if (vm.modelCodes.isEmpty()) {
+                    item {
+                        Text("No model codes saved yet.", Modifier.padding(vertical = 18.dp), color = slate, fontSize = 13.sp)
                     }
-                )
+                }
             }
-            StatusText(error, c.error)
-            PillButton(
-                "Add",
-                onClick = {
-                    val err = vm.addModelCode(code, model)
-                    error = err ?: ""
-                    if (err == null) { code = ""; model = "" }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
         }
+    }
 
-        SettingsLabel("Bulk add (paste a list)")
-        Column(
-            Modifier.fillMaxWidth().clip(Radius).background(c.surface2).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            PillField(
-                value = bulk,
-                onValueChange = { bulk = it; bulkStatus = "" },
-                placeholder = "CC, SONET\nAB - ALPHA\nDX: DELTA-X",
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = false, minLines = 4, height = 110.dp,
-                shape = Radius, background = c.surface, fontWeight = FontWeight.Normal
-            )
-            StatusText(bulkPreview, c.muted, weight = FontWeight.Normal)
-            StatusText(bulkError, c.error)
-            StatusText(bulkStatus, c.success)
-            PillButton(
-                "Add pasted codes",
-                onClick = {
-                    val (added, updated) = vm.addBulkModelCodes(bulkRows)
-                    bulk = ""
-                    bulkStatus = "$added added" + (if (updated > 0) ", $updated updated" else "") + "."
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = bulkRows.isNotEmpty()
-            )
-        }
-
-        SettingsLabel("Saved model codes")
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (vm.modelCodes.isEmpty()) {
-                Text("No model codes yet.", Modifier.padding(6.dp), color = c.muted, fontSize = 14.sp)
-            }
-            vm.modelCodes.forEach { m ->
-                ModelCodeRow(
-                    m = m,
-                    editing = editingId == m.id,
-                    onEdit = { editingId = m.id },
-                    onCancel = { editingId = null },
-                    onSave = { newCode, newModel ->
-                        if (vm.updateModelCode(m.id, newCode, newModel)) editingId = null
-                    },
-                    onDelete = { vm.deleteModelCode(m.id) }
-                )
+    if (bulkOpen) {
+        Dialog(onDismissRequest = { bulkOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .background(charcoal).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Paste model codes", color = alabaster, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("×", Modifier.clickable { bulkOpen = false }.padding(6.dp), color = slate, fontSize = 24.sp)
+                }
+                Box(Modifier.fillMaxWidth().heightIn(min = 130.dp, max = 220.dp).clip(RoundedCornerShape(12.dp)).background(badge).padding(12.dp)) {
+                    BasicTextField(
+                        value = bulk, onValueChange = { bulk = it; bulkStatus = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = alabaster, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(coral),
+                        decorationBox = { inner -> Box {
+                            if (bulk.isEmpty()) Text("Q6, SONET\nAB - ALPHA\nDX: DELTA-X", color = slate, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace)
+                            inner()
+                        } }
+                    )
+                }
+                if (bulkPreview.isNotBlank()) Text(bulkPreview, color = slate, fontSize = 12.sp)
+                if (bulkStatus.isNotBlank()) Text(bulkStatus, color = coral, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(10.dp)).background(badge)
+                        .clickable { bulk = clipboard.getText()?.text.orEmpty(); bulkStatus = if (bulk.isBlank()) "Clipboard is empty." else "" },
+                        contentAlignment = Alignment.Center) {
+                        Text("Paste clipboard", color = alabaster, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(10.dp)).background(coral)
+                        .clickable {
+                            if (bulkRows.isNotEmpty()) {
+                                val (added, updated) = vm.addBulkModelCodes(bulkRows)
+                                bulk = ""
+                                bulkStatus = "$added added" + if (updated > 0) ", $updated updated." else "."
+                                bulkOpen = false
+                            } else bulkStatus = "No valid code/model lines found."
+                        }, contentAlignment = Alignment.Center) {
+                        Text("Add codes", color = obsidian, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ModelCodeRow(
+private fun ModelCodeRowSwiss(
     m: ModelCode,
+    highlighted: Boolean,
     editing: Boolean,
     onEdit: () -> Unit,
     onCancel: () -> Unit,
     onSave: (String, String) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    colors: List<Color>
 ) {
-    val c = LocalAppColors.current
+    val alabaster = colors[4]
+    val slate = colors[5]
+    val coral = colors[6]
+    val badge = colors[7]
     var editCode by remember(editing) { mutableStateOf(m.code) }
     var editModel by remember(editing) { mutableStateOf(m.model) }
 
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .lift(Radius, 3.dp)
-            .clip(Radius)
-            .background(c.surface)
-            .padding(start = if (editing) 8.dp else 18.dp, end = 6.dp, top = 2.dp, bottom = 2.dp)
-            .then(if (editing) Modifier.padding(vertical = 6.dp) else Modifier),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (editing) {
-            PillField(
-                value = editCode, onValueChange = { editCode = it }, placeholder = "Code",
-                modifier = Modifier.weight(1f), height = 42.dp, mono = true,
-                fontWeight = FontWeight.Bold, horizontalPadding = 16.dp
-            )
-            SwapButton(
-                onClick = { val t = editCode; editCode = editModel; editModel = t },
-                background = c.surface2,
-                size = 36.dp
-            )
-            PillField(
-                value = editModel, onValueChange = { editModel = it }, placeholder = "Model",
-                modifier = Modifier.weight(1.6f), height = 42.dp, horizontalPadding = 16.dp
-            )
-            IconBtn(Icons.Filled.Check, "Save", { onSave(editCode, editModel) }, tint = c.accent)
-            IconBtn(Icons.Filled.Close, "Cancel", onCancel, tint = c.error)
-        } else {
-            Row(Modifier.weight(1f)) {
-                Text(
-                    m.code, color = c.text, fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.ExtraBold
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            if (editing) {
+                BasicTextField(
+                    value = editCode, onValueChange = { editCode = it },
+                    modifier = Modifier.width(48.dp).clip(RoundedCornerShape(8.dp)).background(badge).padding(6.dp),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = coral, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(coral)
                 )
-                Text(" — ${m.model}", color = c.text, fontWeight = FontWeight.Medium)
+                BasicTextField(
+                    value = editModel, onValueChange = { editModel = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = alabaster, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(coral)
+                )
+                Text("✓", Modifier.size(40.dp).clickable { onSave(editCode, editModel) }.padding(10.dp), color = coral)
+                Text("×", Modifier.size(40.dp).clickable(onClick = onCancel).padding(10.dp), color = slate)
+            } else {
+                Box(
+                    Modifier.width(48.dp).height(34.dp).clip(RoundedCornerShape(8.dp)).background(badge),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(m.code, color = if (highlighted) coral else alabaster, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1)
+                }
+                Text(
+                    m.model.uppercase(), Modifier.weight(1f),
+                    color = alabaster, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                )
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onEdit), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = slate, modifier = Modifier.size(17.dp))
+                }
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onDelete), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, contentDescription = "Delete", tint = slate, modifier = Modifier.size(18.dp))
+                }
             }
-            IconBtn(Icons.Filled.Edit, "Edit", onEdit, tint = c.accent)
-            IconBtn(Icons.Filled.Close, "Delete", onDelete, tint = c.error)
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF222226)))
     }
 }
