@@ -167,9 +167,9 @@ object PartsLogic {
                     val firstCode = prefix + firstBase.first.toString().padStart(firstBase.second.first().width, '0')
                     val lastCode = prefix + lastBase.first.toString().padStart(lastBase.second.first().width, '0')
                     val suffixRange = if (signature.size == 1) signature.first()
-                        else "\${signature.first()}-\${signature.last()}"
+                        else "${signature.first()}-${signature.last()}"
                     val baseRange = if (firstBase.first == lastBase.first) firstCode
-                        else "\$firstCode – \$lastCode"
+                        else "$firstCode – $lastCode"
                     output += "$baseRange ($suffixRange)" to members.map { it.item }
                 }
                 index = lastIndex + 1
