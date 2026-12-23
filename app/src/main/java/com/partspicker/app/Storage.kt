@@ -71,11 +71,11 @@ class Storage(context: Context) {
     })
 
     fun loadLocations(): List<LocationItem>? = readArray(KEY_LOCATIONS) {
-        LocationItem(it.getString("id"), it.getString("value"), it.optString("group", "Other locations"))
+        LocationItem(it.getString("id"), it.getString("value"), it.optString("group", "Other locations"), it.optBoolean("singlePartOnly", false))
     }
 
     fun saveLocations(list: List<LocationItem>) = writeArray(KEY_LOCATIONS, list.map {
-        JSONObject().put("id", it.id).put("value", it.value).put("group", it.group)
+        JSONObject().put("id", it.id).put("value", it.value).put("group", it.group).put("singlePartOnly", it.singlePartOnly)
     })
 
     fun loadModelCodes(): List<ModelCode> = readArray(KEY_MODELS) {
