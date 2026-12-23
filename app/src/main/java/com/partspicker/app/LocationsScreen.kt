@@ -49,6 +49,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
     var letterA by remember { mutableStateOf("") }
     var letterB by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var locationRuleStatus by remember { mutableStateOf("") }
     val openGroups = remember { mutableStateMapOf<String, Boolean>() }
     val groups = remember(vm.locations) { PartsLogic.autoGroupLocations(vm.locations) }
     val result = remember(start, end, letterA, letterB) {
@@ -132,6 +133,9 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                 }
 
                 SectionLabel("Saved locations", Modifier.padding(start = 22.dp, top = 12.dp, bottom = 10.dp))
+                if (locationRuleStatus.isNotBlank()) {
+                    Text(locationRuleStatus, Modifier.padding(horizontal = 22.dp, vertical = 4.dp), color = c.error, fontSize = 12.sp)
+                }
                 if (vm.locations.isEmpty()) Text("No locations saved yet.", Modifier.padding(horizontal = 22.dp), color = c.muted, fontSize = 14.sp)
                 groups.forEach { (name, items) ->
                     val expanded = openGroups[name] ?: false
@@ -183,9 +187,9 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                                     checked = loc.singlePartOnly,
                                     onCheckedChange = { enabled ->
                                         if (!vm.setLocationSinglePart(loc.id, enabled)) {
-                                            status = "Cannot restrict ${loc.value}: it already contains different part numbers."
+                                            locationRuleStatus = "Cannot restrict ${loc.value}: it already contains different part numbers."
                                         } else {
-                                            status = ""
+                                            locationRuleStatus = ""
                                         }
                                     }
                                 )
