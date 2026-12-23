@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -124,7 +123,6 @@ private fun buildRows(parts: List<Part>, locations: List<LocationItem>, query: S
 fun MainScreen(
     vm: PartsViewModel,
     listState: LazyListState,
-    onOpenSheets: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDatabase: () -> Unit,
     onOpenLocations: () -> Unit
@@ -332,7 +330,6 @@ fun MainScreen(
         // space at the bottom so the dock does not cover the final rows.
         CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
             NavDock(
-                onSheets = onOpenSheets,
                 onSettings = onOpenSettings,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
@@ -389,13 +386,12 @@ private fun SectionHeaderRow(sectionKey: String) {
     }
 }
 
-/** Floating glass nav for Sheets and Settings; inventory tools are opened from the home dashboard. */
+/** Floating glass navigation for Settings; inventory tools are opened from the home dashboard. */
 @Composable
-fun NavDock(onSheets: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun NavDock(onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val minimalDock = isMinimalDockPreset()
     GlassPill(modifier.navigationBarsPadding().padding(bottom = 18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            GlassButton("Sheets", Icons.Filled.TableChart, onSheets, showLabel = !minimalDock)
             GlassButton("Settings", Icons.Filled.Settings, onSettings, showLabel = !minimalDock)
         }
     }
