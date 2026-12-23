@@ -140,6 +140,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- Canonical part database ----------------
 
     private fun partKey(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
+    private fun locationKey(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
 
     private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false) {
         val pn = partNumber.trim()
@@ -282,6 +283,15 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         formError = ""
+
+        val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(loc) }?.singlePartOnly == true
+        val occupant = parts.firstOrNull {
+            locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn)
+        }
+        if (restricted && occupant != null) {
+            formError = "This location is restricted to one part number (${occupant.partNumber})."
+            return
+        }
 
         val elsewhere = parts
             .filter { it.partNumber.equals(pn, true) && !it.location.equals(loc, true) }
@@ -435,16 +445,35 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     fun stopEditingPart() { editingPartId = null }
 
     /** Saves edits made to a part (part number, location, variant) from the Location sheet. */
-    fun updatePart(id: String, partNumber: String, location: String, variant: String) {
+    fun updatePart(id: String, partNumber: String, location: String, variant: String): Boolean {
         val pn = partNumber.trim()
         val loc = location.trim()
-        if (pn.isEmpty() || loc.isEmpty()) return
+        if (pn.isEmpty() || loc.isEmpty()) return false
+        val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(loc) }?.singlePartOnly == true
+        val conflict = parts.firstOrNull {
+            it.id != id && locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn)
+        }
+        if (restricted && conflict != null) return false
         parts = parts.map { if (it.id == id) it.copy(partNumber = pn, location = loc, variant = variant.trim()) else it }
         storage.saveParts(parts)
         upsertDatabasePart(pn, markUsed = true)
         editingPartId = null
         // If the part moved to a different location, the sheet should now reflect that.
         locSheetKey = loc.lowercase()
+        return true
+    }
+
+    /** Enables the one-part-number rule only when existing contents already satisfy it. */
+    fun setLocationSinglePart(id: String, enabled: Boolean): Boolean {
+        val item = locations.firstOrNull { it.id == id } ?: return false
+        if (enabled) {
+            val distinctParts = parts.filter { locationKey(it.location) == locationKey(item.value) }
+                .map { partKey(it.partNumber) }.distinct()
+            if (distinctParts.size > 1) return false
+        }
+        locations = locations.map { if (it.id == id) it.copy(singlePartOnly = enabled) else it }
+        storage.saveLocations(locations)
+        return true
     }
 
     fun ignoreDuplicate(key: String) {
@@ -518,7 +547,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val partsAdded: Int,
         val namesUpdated: Int,
         val locationsAdded: Int,
-        val newLocations: Int
+        val newLocations: Int,
+        val conflictsSkipped: Int
     )
 
     /**
@@ -534,6 +564,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         var namesUpdated = 0
         var locationsAdded = 0
         var newLocations = 0
+        var conflictsSkipped = 0
         rows.forEach { row ->
             val pn = row.partNumber.trim()
             if (pn.isBlank()) return@forEach
@@ -555,9 +586,17 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                     newLocations++
                 }
                 val assignmentExists = partList.any {
-                    key(it.partNumber) == pnKey && it.location.equals(loc, ignoreCase = true)
+                    key(it.partNumber) == pnKey && locationKey(it.location) == locationKey(loc)
                 }
-                if (!assignmentExists) {
+                val restricted = locationList.firstOrNull {
+                    locationKey(it.value) == locationKey(loc)
+                }?.singlePartOnly == true
+                val conflictingOccupant = partList.any {
+                    locationKey(it.location) == locationKey(loc) && key(it.partNumber) != pnKey
+                }
+                if (!assignmentExists && restricted && conflictingOccupant) {
+                    conflictsSkipped++
+                } else if (!assignmentExists) {
                     partList.add(Part(PartsLogic.makeId(), pn, loc))
                     locationsAdded++
                 }
@@ -575,7 +614,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             locations = locationList
             storage.saveLocations(locations)
         }
-        return AiImportResult(partsAdded, namesUpdated, locationsAdded, newLocations)
+        return AiImportResult(partsAdded, namesUpdated, locationsAdded, newLocations, conflictsSkipped)
     }
 
     fun addLocations(codes: List<String>, group: String): Pair<Int, Int> {
