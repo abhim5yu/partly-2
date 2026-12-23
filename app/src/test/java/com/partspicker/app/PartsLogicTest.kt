@@ -27,6 +27,17 @@ class PartsLogicTest {
     }
 
     @Test
+    fun savedLocationGroupsRenderInterpolatedRangeNames() {
+        val locations = listOf("13A0101A", "13A0101B", "13A0102A", "13A0102B")
+            .mapIndexed { index, value -> LocationItem(index.toString(), value, "range") }
+
+        val groups = PartsLogic.autoGroupLocations(locations)
+
+        assertEquals("13A0101 – 13A0102 (A-B)", groups.single().first)
+        assertEquals(4, groups.single().second.size)
+    }
+
+    @Test
     fun duplicateDetectionHonorsIgnoredPartNumbers() {
         val parts = listOf(
             Part("1", "PN-1", "13A01"),
