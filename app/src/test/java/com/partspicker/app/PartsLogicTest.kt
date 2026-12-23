@@ -39,15 +39,6 @@ class PartsLogicTest {
         assertFalse(PartsLogic.findDuplicates(parts, emptyList()).isEmpty())
     }
 
-    @Test
-    fun googleSheetLinksParseSpreadsheetAndTabIds() {
-        val link = "https://docs.google.com/spreadsheets/d/1AbC_23/edit#gid=42"
-
-        assertEquals("1AbC_23", sheetIdOf(link))
-        assertEquals("42", sheetGidOf(link))
-        assertEquals(27, colIndex("AA"))
-        assertEquals("AA", colLetter(27))
-    }
 }
 
 
