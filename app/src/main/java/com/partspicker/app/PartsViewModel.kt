@@ -471,15 +471,18 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /** Enables the one-part-number rule only when existing contents already satisfy it. */
-    fun setLocationSinglePart(id: String, enabled: Boolean): Boolean {
-        val item = locations.firstOrNull { it.id == id } ?: return false
+    /** Applies the one-part-number rule to every location in a group. */
+    fun setLocationGroupSinglePart(ids: Set<String>, enabled: Boolean): Boolean {
+        val selected = locations.filter { it.id in ids }
+        if (selected.isEmpty()) return false
         if (enabled) {
-            val distinctParts = parts.filter { locationKey(it.location) == locationKey(item.value) }
-                .map { partKey(it.partNumber) }.distinct()
-            if (distinctParts.size > 1) return false
+            val hasConflict = selected.any { item ->
+                parts.filter { locationKey(it.location) == locationKey(item.value) }
+                    .map { partKey(it.partNumber) }.distinct().size > 1
+            }
+            if (hasConflict) return false
         }
-        locations = locations.map { if (it.id == id) it.copy(singlePartOnly = enabled) else it }
+        locations = locations.map { if (it.id in ids) it.copy(singlePartOnly = enabled) else it }
         storage.saveLocations(locations)
         return true
     }
