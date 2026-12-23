@@ -158,7 +158,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("One part only", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             Switch(
-                                checked = items.all { it.singlePartOnly },
+                                checked = items.any { it.singlePartOnly },
                                 onCheckedChange = { enabled ->
                                     if (!vm.setLocationGroupSinglePart(items.map { it.id }.toSet(), enabled)) {
                                         locationRuleStatus = "Cannot enable this group: at least one location already contains different part numbers."
@@ -206,9 +206,6 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(loc.value, Modifier.weight(1f), color = c.text, fontWeight = FontWeight.SemiBold)
-                            if (loc.singlePartOnly) {
-                                Text("Single part", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
                         }
                     }
                 }
