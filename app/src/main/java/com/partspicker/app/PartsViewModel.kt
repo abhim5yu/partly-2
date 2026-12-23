@@ -482,8 +482,14 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (hasConflict) return false
         }
-        locations = locations.map { if (it.id in ids) it.copy(singlePartOnly = enabled) else it }
-        storage.saveLocations(locations)
+        // Update Compose state immediately; serialize and persist off the UI thread.
+        val updatedLocations = locations.map {
+            if (it.id in ids) it.copy(singlePartOnly = enabled) else it
+        }
+        locations = updatedLocations
+        viewModelScope.launch(Dispatchers.IO) {
+            storage.saveLocations(updatedLocations)
+        }
         return true
     }
 
