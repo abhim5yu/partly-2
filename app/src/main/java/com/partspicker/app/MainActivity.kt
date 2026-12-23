@@ -150,7 +150,6 @@ fun PartsPickerApp(
                     .getBoolean("onboarding_complete", false))
             }
             var showSettings by rememberSaveable { mutableStateOf(false) }
-            var showSheets by rememberSaveable { mutableStateOf(false) }
             var showDatabase by rememberSaveable { mutableStateOf(false) }
             var showLocations by rememberSaveable { mutableStateOf(false) }
             val completeOnboarding = {
@@ -160,11 +159,10 @@ fun PartsPickerApp(
             }
             val listState = rememberLazyListState()
 
-            BackHandler(enabled = showOnboarding || showSettings || showSheets || showDatabase || showLocations || vm.searchQuery.isNotBlank()) {
+            BackHandler(enabled = showOnboarding || showSettings || showDatabase || showLocations || vm.searchQuery.isNotBlank()) {
                 if (showOnboarding) completeOnboarding()
-                else if (showSettings || showSheets || showDatabase || showLocations) {
+                else if (showSettings || showDatabase || showLocations) {
                     showSettings = false
-                    showSheets = false
                     showDatabase = false
                     showLocations = false
                 } else {
@@ -175,13 +173,11 @@ fun PartsPickerApp(
             when {
                 showOnboarding -> OnboardingScreen(onComplete = completeOnboarding)
                 showSettings -> SettingsScreen(vm, onBack = { showSettings = false }, onExportBackup, onImportBackup)
-                showSheets -> SheetsScreen(vm, onBack = { showSheets = false })
                 showDatabase -> DatabaseScreen(vm, onBack = { showDatabase = false }, onScan = onScan)
                 showLocations -> LocationsScreen(vm, onBack = { showLocations = false })
                 else -> MainScreen(
                     vm,
                     listState,
-                    onOpenSheets = { showSheets = true },
                     onOpenSettings = { showSettings = true },
                     onOpenDatabase = { showDatabase = true },
                     onOpenLocations = { showLocations = true }
