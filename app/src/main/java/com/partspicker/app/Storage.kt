@@ -8,7 +8,17 @@ import org.json.JSONObject
 class Storage(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("parts_picker", Context.MODE_PRIVATE)
-    private val secretStorage = SecretStorage(context)
+
+    init {
+        // Remove legacy Google Sheets configuration and its encrypted token when upgrading.
+        prefs.edit()
+            .remove("partsPickerSheetLinks")
+            .remove("partsPickerScriptUrl")
+            .remove("partsPickerScriptToken")
+            .apply()
+        context.getSharedPreferences("parts_picker_secrets", Context.MODE_PRIVATE)
+            .edit().clear().apply()
+    }
 
     private fun <T> readArray(key: String, parse: (JSONObject) -> T): List<T>? {
         val raw = prefs.getString(key, null) ?: return null
@@ -76,67 +86,6 @@ class Storage(context: Context) {
         JSONObject().put("id", it.id).put("code", it.code).put("model", it.model)
     })
 
-    /**
-     * Google Sheets used for stock taking — "Sheet1", "Sheet2", etc. — with their input boxes.
-     * Box layouts saved before the grid became 8 x 10 (no "gv" marker) were laid out on the old
-     * 5-column grid, so they're treated as not placed and get a fresh automatic layout.
-     */
-    fun loadSheetLinks(): List<SheetLink> = readArray(KEY_SHEETS) { o ->
-        val fa = o.optJSONArray("fields")
-        val fields = if (fa == null) emptyList() else List(fa.length()) { i ->
-            val f = fa.getJSONObject(i)
-            val currentGrid = f.has("gv")
-            SheetField(
-                label = f.optString("label", ""),
-                col = f.optInt("col", 1),
-                id = f.optString("id", PartsLogic.makeId()),
-                gx = if (currentGrid) f.optInt("gx", -1) else -1,
-                gy = if (currentGrid) f.optInt("gy", 0) else 0,
-                gw = if (currentGrid) f.optInt("gw", 0) else 0,
-                gh = if (currentGrid) f.optInt("gh", 1) else 1
-            )
-        }
-        SheetLink(o.getString("id"), o.getString("name"), o.getString("url"), fields)
-    } ?: emptyList()
-
-    fun saveSheetLinks(list: List<SheetLink>) = writeArray(KEY_SHEETS, list.map { s ->
-        JSONObject()
-            .put("id", s.id)
-            .put("name", s.name)
-            .put("url", s.url)
-            .put("fields", JSONArray(s.fields.map { f ->
-                JSONObject()
-                    .put("label", f.label)
-                    .put("col", f.col)
-                    .put("id", f.id)
-                    .put("gv", GRID_VERSION)
-                    .put("gx", f.gx)
-                    .put("gy", f.gy)
-                    .put("gw", f.gw)
-                    .put("gh", f.gh)
-            }))
-    })
-
-    /** The Google Apps Script web-app URL that lets the app read/write the sheets. */
-    fun loadScriptUrl(): String = prefs.getString(KEY_SCRIPT_URL, "") ?: ""
-
-    fun saveScriptUrl(value: String) {
-        prefs.edit().putString(KEY_SCRIPT_URL, value).apply()
-    }
-
-    /** Private token shared between the app and the pasted script; encrypted at rest. */
-    fun loadScriptToken(): String {
-        val legacy = prefs.getString(KEY_SCRIPT_TOKEN, null)
-        val token = secretStorage.loadToken(legacy)
-        if (secretStorage.hasStoredToken()) prefs.edit().remove(KEY_SCRIPT_TOKEN).apply()
-        return token
-    }
-
-    fun saveScriptToken(value: String) {
-        secretStorage.saveToken(value)
-        prefs.edit().remove(KEY_SCRIPT_TOKEN).apply()
-    }
-
     fun loadIgnored(): List<String> {
         val raw = prefs.getString(KEY_IGNORED, null) ?: return emptyList()
         return try {
@@ -187,14 +136,9 @@ class Storage(context: Context) {
         const val KEY_PART_DATABASE = "partsPickerDatabase"
         const val KEY_LOCATIONS = "partsPickerLocations"
         const val KEY_MODELS = "partsPickerModelCodes"
-        const val KEY_SHEETS = "partsPickerSheetLinks"
         const val KEY_IGNORED = "partsPickerIgnoredDuplicates"
         const val KEY_THEME = "partsPickerTheme"
         const val KEY_NAV_GLASS = "partsPickerNavGlass"
-        const val KEY_SCRIPT_URL = "partsPickerScriptUrl"
-        const val KEY_SCRIPT_TOKEN = "partsPickerScriptToken"
 
-        /** Bump when the box grid's size changes (2 = 8 columns x 10 rows). */
-        const val GRID_VERSION = 2
     }
 }
