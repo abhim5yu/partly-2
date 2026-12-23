@@ -370,6 +370,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     PillButton(
                                         text = "Save",
                                         onClick = {
+                                            editError = ""
                                             val newLocations = if (location.isBlank()) emptyList()
                                                 else location.split(" · ").map { it.trim() }
                                             if (newLocations.size != locationValues.size || newLocations.any { it.isBlank() }) {
