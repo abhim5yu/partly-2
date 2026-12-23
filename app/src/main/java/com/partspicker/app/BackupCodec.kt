@@ -5,7 +5,6 @@ import org.json.JSONObject
 
 /**
  * Validates manual backups before Storage writes anything.
- * Google Sheets links and credentials are intentionally not portable backup data.
  */
 object BackupCodec {
     private val exportKeys = setOf(
