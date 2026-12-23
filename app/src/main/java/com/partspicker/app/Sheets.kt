@@ -181,12 +181,12 @@ private fun DupViewSheet(vm: PartsViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PartNumberText(
                             g.partNumber,
-                            Modifier.weight(1f, fill = false),
+                            Modifier.weight(1f),
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
+                            fontSize = 18.sp,
+                            maxLines = 2
                         )
                         Text("${g.locations.size} locations", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Box(Modifier.weight(1f))
                         PillButton(
                             "Ignore",
                             onClick = { vm.ignoreDuplicate(g.partNumber.lowercase()) },
