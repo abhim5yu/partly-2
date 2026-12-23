@@ -250,6 +250,14 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (pn.isEmpty()) return false
         val newKey = partKey(pn)
         if (savedParts.any { partKey(it.partNumber) == newKey && partKey(it.partNumber) != oldKey }) return false
+        val affectedIds = parts.filter { partKey(it.partNumber) == oldKey }.map { it.id }.toSet()
+        val restrictedConflict = parts.any { existing ->
+            existing.id !in affectedIds &&
+                locations.firstOrNull { locationKey(it.value) == locationKey(existing.location) }?.singlePartOnly == true &&
+                partKey(existing.partNumber) != newKey &&
+                parts.any { it.id in affectedIds && locationKey(it.location) == locationKey(existing.location) }
+        }
+        if (restrictedConflict) return false
         val now = System.currentTimeMillis()
         if (savedParts.none { partKey(it.partNumber) == oldKey }) return false
         savedParts = savedParts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn, name = name.trim(), editedAt = now) else it }
