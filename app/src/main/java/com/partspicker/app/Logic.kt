@@ -170,7 +170,7 @@ object PartsLogic {
                         else "\${signature.first()}-\${signature.last()}"
                     val baseRange = if (firstBase.first == lastBase.first) firstCode
                         else "\$firstCode – \$lastCode"
-                    output += "\$baseRange (\$suffixRange)" to members.map { it.item }
+                    output += "$baseRange ($suffixRange)" to members.map { it.item }
                 }
                 index = lastIndex + 1
             }
