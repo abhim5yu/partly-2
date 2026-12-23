@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -277,7 +278,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+            Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -354,13 +355,14 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                Row(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton("Cancel", onClick = { showPreview = false }, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
                     PillButton("Import ${selected.size}", onClick = {
                         val chosenRows = editedRows.filterIndexed { index, _ -> index in selected }
                         val result = vm.importAiParts(chosenRows)
-                        status = "${result.partsAdded} parts added, ${result.namesUpdated} names updated, ${result.locationsAdded} location assignments added, ${result.newLocations} locations created."
+                        status = "${result.partsAdded} parts added, ${result.namesUpdated} names updated, ${result.locationsAdded} location assignments added, ${result.newLocations} locations created." +
+                            if (result.conflictsSkipped > 0) " ${result.conflictsSkipped} assignments skipped because those locations allow only one part number." else ""
                         importText = ""; showPreview = false
                     }, modifier = Modifier.weight(1f),
                         enabled = selected.isNotEmpty() && editedRows.filterIndexed { index, row -> index in selected }.all { it.partNumber.isNotBlank() })
