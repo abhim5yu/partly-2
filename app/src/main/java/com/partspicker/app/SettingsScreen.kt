@@ -693,7 +693,7 @@ fun ModelCodesSheet(vm: PartsViewModel, onDismiss: () -> Unit) {
     val bulkResult = remember(bulk) { if (bulk.isBlank()) null else PartsLogic.parseBulkModelLines(bulk) }
     val bulkRows = bulkResult?.rows ?: emptyList()
     val bulkPreview = if (bulkRows.isNotEmpty()) {
-        "${bulkRows.size} lines ready" + if (bulkResult?.skipped ?: 0 > 0) " • ${bulkResult?.skipped} skipped" else ""
+        "${bulkRows.size} lines ready" + if ((bulkResult?.skipped ?: 0) > 0) " • ${bulkResult?.skipped} skipped" else ""
     } else ""
     
     AppSheet(onDismiss = onDismiss) {
