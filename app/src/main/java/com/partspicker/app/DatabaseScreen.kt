@@ -384,9 +384,13 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                                         it.equals(row.location, true)
                                                     }
                                                     if (oldLocationIndex >= 0) {
-                                                        vm.updatePart(row.id, pn, newLocations[oldLocationIndex], row.variant)
+                                                        if (!vm.updatePart(row.id, pn, newLocations[oldLocationIndex], row.variant)) {
+                                                            editError = "A location is restricted to a different part number."
+                                                            return@forEach
+                                                        }
                                                     }
                                                 }
+                                                if (editError.isNotBlank()) return@PillButton
                                                 editError = ""
                                                 Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
                                                 expanded = false
