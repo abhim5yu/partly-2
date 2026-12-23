@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -176,6 +177,19 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(loc.value, Modifier.weight(1f), color = c.text, fontWeight = FontWeight.SemiBold)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("One part only", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Switch(
+                                    checked = loc.singlePartOnly,
+                                    onCheckedChange = { enabled ->
+                                        if (!vm.setLocationSinglePart(loc.id, enabled)) {
+                                            status = "Cannot restrict ${loc.value}: it already contains different part numbers."
+                                        } else {
+                                            status = ""
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
