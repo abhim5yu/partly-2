@@ -179,7 +179,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmRestore = false },
             title = { Text("Restore backup?") },
-            text = { Text("Restoring replaces your current parts, saved locations, model codes, and appearance preferences with the backup. Your Google Sheets links and credentials are kept. Export a backup of your current data first if you may need it.") },
+            text = { Text("Restoring replaces your current parts, saved locations, model codes, and appearance preferences with the backup. Export a backup of your current data first if you may need it.") },
             confirmButton = {
                 TextButton(onClick = { confirmRestore = false; onImportBackup() }) {
                     Text("Choose backup")
