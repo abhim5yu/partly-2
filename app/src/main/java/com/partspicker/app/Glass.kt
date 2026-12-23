@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -638,7 +637,6 @@ fun NavGlassCard(transparency: Float, onChange: (Float) -> Unit, onChangeFinishe
                 GlassPill(transparency = transparency, applyMargin = false) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val minimalDock = selectedName == "Minimal Dock"
-                        GlassButton("Sheets", Icons.Filled.TableChart, {}, active = true, showLabel = !minimalDock)
                         GlassButton("Settings", Icons.Filled.Settings, {}, showLabel = !minimalDock)
                         if (selectedName == "Split Action") {
                             Box(
