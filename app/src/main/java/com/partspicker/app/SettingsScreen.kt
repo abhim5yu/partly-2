@@ -811,6 +811,7 @@ fun ModelCodesSheet(vm: PartsViewModel, onDismiss: () -> Unit) {
 
     if (bulkOpen) {
         Dialog(onDismissRequest = { bulkOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                     .background(charcoal).padding(18.dp),
@@ -852,6 +853,7 @@ fun ModelCodesSheet(vm: PartsViewModel, onDismiss: () -> Unit) {
                         Text("Add codes", color = obsidian, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
             }
         }
     }
