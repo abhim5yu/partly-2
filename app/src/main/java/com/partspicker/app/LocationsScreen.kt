@@ -115,23 +115,23 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                                 Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                SectionLabel("Optional letter suffixes")
+                                SectionLabel("Optional suffix range")
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text("Start letter", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        PillField(letterA, { letterA = it.take(1).uppercase(); status = "" }, "A",
+                                        Text("Start suffix", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        PillField(letterA, { letterA = it.filter { ch -> ch.isLetterOrDigit() }.take(4).uppercase(); status = "" }, "A or E1",
                                             Modifier.fillMaxWidth(), lettersOnly = true, centered = true,
                                             background = c.surface, horizontalPadding = 0.dp)
                                     }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text("End letter", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        PillField(letterB, { letterB = it.take(1).uppercase(); status = "" }, "E",
+                                        Text("End suffix", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        PillField(letterB, { letterB = it.filter { ch -> ch.isLetterOrDigit() }.take(4).uppercase(); status = "" }, "E or E3",
                                             Modifier.fillMaxWidth(), lettersOnly = true, centered = true,
                                             background = c.surface, horizontalPadding = 0.dp)
                                     }
                                 }
                                 Text(
-                                    "Creates each numbered location with every letter in the range, e.g. A–E. Leave both blank for number-only locations.",
+                                    "Creates each numbered location with every suffix in the range, e.g. A–E or E1–E3. Leave both blank for number-only locations.",
                                     color = c.muted, fontSize = 12.sp, lineHeight = 17.sp
                                 )
                             }
