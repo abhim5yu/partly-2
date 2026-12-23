@@ -19,34 +19,6 @@ data class LocationItem(val id: String, val value: String, val group: String)
 
 data class ModelCode(val id: String, val code: String, val model: String)
 
-/**
- * One input box for a sheet: its display name, which sheet column (1 = A, 2 = B, ...) it
- * fills, and a stable id used to track it (never shown anywhere in the UI).
- *
- * gx/gy/gw/gh are the box's place on the 5-column grid: column, row, width and height in
- * cells. gx = -1 / gw = 0 means "not placed yet" — [laidOut] gives it a spot.
- */
-data class SheetField(
-    val label: String,
-    val col: Int,
-    val id: String = PartsLogic.makeId(),
-    val gx: Int = -1,
-    val gy: Int = 0,
-    val gw: Int = 0,
-    val gh: Int = 1
-)
-
-/** A Google Sheet shown in the Sheets section (Sheet1, Sheet2, etc.) plus its input boxes. */
-data class SheetLink(
-    val id: String,
-    val name: String,
-    val url: String,
-    val fields: List<SheetField> = emptyList()
-)
-
-/** The latest contents of a Google Sheet as plain text cells (row 0 = header row). */
-data class SheetData(val title: String, val tab: String, val values: List<List<String>>)
-
 data class DuplicateGroup(val partNumber: String, val locations: List<String>)
 
 data class PendingDup(val partNumber: String, val location: String, val elsewhere: List<String>)
