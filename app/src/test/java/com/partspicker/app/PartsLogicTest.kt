@@ -59,6 +59,24 @@ class PartsLogicTest {
     }
 
     @Test
+    fun adjacentBasesGroupEvenWhenSuffixCountsDiffer() {
+        val values = listOf(
+            "13E010206E1", "13E010206E2",
+            "13E010207E1", "13E010207E2", "13E010207E3",
+            "13E010208E1", "13E010208E2"
+        )
+        val locations = values.mapIndexed { index, value ->
+            LocationItem(index.toString(), value, "range")
+        }
+
+        val groups = PartsLogic.autoGroupLocations(locations)
+
+        assertEquals(1, groups.size)
+        assertEquals("13E010206 – 13E010208 (E1-E3)", groups.single().first)
+        assertEquals(7, groups.single().second.size)
+    }
+
+    @Test
     fun duplicateDetectionHonorsIgnoredPartNumbers() {
         val parts = listOf(
             Part("1", "PN-1", "13A01"),
