@@ -83,7 +83,7 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                 modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxWidth()
                     .fillMaxHeight().padding(top = 28.dp).windowInsetsPadding(WindowInsets.navigationBars),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(key = "locations-title") {
                     Column(Modifier.padding(horizontal = 22.dp, vertical = 8.dp)) {
@@ -166,112 +166,103 @@ fun LocationsScreen(vm: PartsViewModel, onBack: () -> Unit) {
                             .clip(RoundedCornerShape(24.dp))
                             .background(scheme.surfaceContainerHigh)
                     ) {
-                        Row(
+                        Column(
                             Modifier.fillMaxWidth().clickable { openGroups[name] = !expanded }
-                                .padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(if (expanded) "−" else "+", color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Column(
-                                Modifier.weight(1f).padding(start = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(name, color = scheme.onSurface, fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("(${items.size} locations)", color = scheme.onSurfaceVariant, fontSize = 11.sp)
-                                    Row(
-                                        Modifier.heightIn(min = 48.dp).clip(CircleShape)
-                                            .background(scheme.errorContainer.copy(alpha = 0.25f))
-                                            .clickable { confirmRangeDelete = true }
-                                            .padding(horizontal = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = null,
-                                            tint = scheme.onErrorContainer, modifier = Modifier.size(15.dp))
-                                        Text("Delete", color = scheme.onErrorContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (expanded) "−" else "+", color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    name,
+                                    modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                    color = scheme.onSurface,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("One part only", color = scheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    Switch(
+                                        checked = items.all { it.singlePartOnly },
+                                        onCheckedChange = { enabled ->
+                                            if (!vm.setLocationGroupSinglePart(items.map { it.id }.toSet(), enabled)) {
+                                                locationRuleStatus = "Cannot enable this group: at least one location already contains different part numbers."
+                                            } else {
+                                                locationRuleStatus = ""
+                                            }
+                                        }
+                                    )
                                 }
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("One part only", color = scheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                Switch(
-                                    checked = items.all { it.singlePartOnly },
-                                    onCheckedChange = { enabled ->
-                                        if (!vm.setLocationGroupSinglePart(items.map { it.id }.toSet(), enabled)) {
-                                            locationRuleStatus = "Cannot enable this group: at least one location already contains different part numbers."
-                                        } else {
-                                            locationRuleStatus = ""
-                                        }
-                                    }
-                                )
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 28.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("${items.size} location${if (items.size == 1) "" else "s"}", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                                TextButton(
+                                    onClick = { confirmRangeDelete = true },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Text("Delete group", fontSize = 11.sp)
+                                }
                             }
                         }
                         if (expanded) {
-                            val locationGroups = items.groupBy { loc ->
-                                if (loc.value.length > 3) loc.value.dropLast(3) else loc.value
-                            }.toList()
-                            locationGroups.forEachIndexed { groupIndex, (prefix, locations) ->
-                                Column(
-                                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth()
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(scheme.surfaceContainer)
-                                ) {
-                                    locations.forEachIndexed { index, loc ->
-                                        var confirmLocationDelete by remember(loc.id) { mutableStateOf(false) }
-                                        Row(
-                                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                                .padding(horizontal = 16.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                                items.sortedWith(compareBy(PartsLogic.naturalOrder) { it.value }).forEachIndexed { index, loc ->
+                                    var confirmLocationDelete by remember(loc.id) { mutableStateOf(false) }
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val compactCode = loc.value.trim().replace(Regex("\\s+"), "")
+                                        val suffixMatch = Regex("([A-Z]\\d*)$").find(compactCode)
+                                        val splitAt = suffixMatch?.range?.first ?: compactCode.length
+                                        val formattedCode: AnnotatedString = buildAnnotatedString {
+                                            pushStyle(SpanStyle(color = scheme.onSurfaceVariant, fontWeight = FontWeight.Normal))
+                                            append(compactCode.take(splitAt))
+                                            pop()
+                                            pushStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.SemiBold))
+                                            append(compactCode.drop(splitAt))
+                                            pop()
+                                        }
+                                        Text(
+                                            formattedCode,
+                                            Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontSize = 14.sp,
+                                                fontFeatureSettings = "tnum"
+                                            )
+                                        )
+                                        IconButton(
+                                            onClick = { confirmLocationDelete = true },
+                                            modifier = Modifier.size(40.dp)
                                         ) {
-                                            val formattedCode: AnnotatedString = buildAnnotatedString {
-                                                val splitAt = loc.value.length.coerceAtLeast(3) - 3
-                                                val prefixText = loc.value.take(splitAt)
-                                                val suffixText = loc.value.drop(splitAt)
-                                                pushStyle(SpanStyle(color = scheme.onSurfaceVariant, fontWeight = FontWeight.Normal))
-                                                append(prefixText)
-                                                pop()
-                                                pushStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.SemiBold))
-                                                append(suffixText)
-                                                pop()
-                                            }
-                                            Text(
-                                                formattedCode,
-                                                Modifier.weight(1f),
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontSize = 14.sp,
-                                                    fontFeatureSettings = "tnum"
-                                                )
-                                            )
-                                            IconButton(
-                                                onClick = { confirmLocationDelete = true },
-                                                modifier = Modifier.size(48.dp)
-                                            ) {
-                                                Icon(Icons.Outlined.Delete, contentDescription = "Delete ${loc.value}",
-                                                    tint = scheme.onSurfaceVariant)
-                                            }
+                                            Icon(Icons.Outlined.Delete, contentDescription = "Delete ${loc.value}",
+                                                tint = scheme.onSurfaceVariant)
                                         }
-                                        if (index < locations.lastIndex) {
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 16.dp),
-                                                thickness = 1.dp,
-                                                color = scheme.outlineVariant.copy(alpha = 0.4f)
-                                            )
-                                        }
-                                        if (confirmLocationDelete) AlertDialog(
-                                            onDismissRequest = { confirmLocationDelete = false },
-                                            title = { Text("Delete location?") },
-                                            text = { Text("Remove ${loc.value} from saved locations? Parts assigned here will remain in inventory.") },
-                                            confirmButton = {
-                                                TextButton(onClick = {
-                                                    confirmLocationDelete = false
-                                                    vm.deleteLocation(loc.id)
-                                                }) { Text("Delete") }
-                                            },
-                                            dismissButton = { TextButton(onClick = { confirmLocationDelete = false }) { Text("Cancel") } }
+                                    }
+                                    if (index < items.size - 1) {
+                                        HorizontalDivider(
+                                            thickness = 1.dp,
+                                            color = scheme.outlineVariant.copy(alpha = 0.35f)
                                         )
                                     }
+                                    if (confirmLocationDelete) AlertDialog(
+                                        onDismissRequest = { confirmLocationDelete = false },
+                                        title = { Text("Delete location?") },
+                                        text = { Text("Remove ${loc.value} from saved locations? Parts assigned here will remain in inventory.") },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                confirmLocationDelete = false
+                                                vm.deleteLocation(loc.id)
+                                            }) { Text("Delete") }
+                                        },
+                                        dismissButton = { TextButton(onClick = { confirmLocationDelete = false }) { Text("Cancel") } }
+                                    )
                                 }
                             }
                         }
