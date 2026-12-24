@@ -185,6 +185,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             }
         }
 
+        CatalogPasteImportCard()
+
         // Only this bottom-sheet area scrolls; the entry form stays visible.
         Column(
             Modifier
