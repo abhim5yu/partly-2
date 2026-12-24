@@ -23,7 +23,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     // Serialize location snapshots and skip stale writes when the switch is tapped rapidly.
     private val locationSaveMutex = Mutex()
-    private var locationSaveVersion = 0L
+    @Volatile private var locationSaveVersion = 0L
 
     var parts by mutableStateOf<List<Part>>(emptyList()); private set
     var savedParts by mutableStateOf<List<SavedPart>>(emptyList()); private set
