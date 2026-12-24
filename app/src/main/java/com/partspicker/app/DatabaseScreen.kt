@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,24 +25,54 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    var filtersExpanded by remember { mutableStateOf(false) }
+    var emptyLocationsOnly by remember { mutableStateOf(false) }
+    var multiplePartsLocationsOnly by remember { mutableStateOf(false) }
+    var hasNameOnly by remember { mutableStateOf(false) }
+    var sortByPartNumber by remember { mutableStateOf(false) }
+    var fromDate by remember { mutableStateOf("") }
+    var toDate by remember { mutableStateOf("") }
 
+    val partsPerLocation = remember(vm.parts) {
+        vm.parts.groupBy { it.location.trim().uppercase() }
+            .mapValues { (_, rows) -> rows.map { it.partNumber.trim().uppercase() }.distinct().size }
+    }
+    fun dateStart(value: String): Long? = try {
+        LocalDate.parse(value.trim()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    } catch (_: Exception) { null }
+    fun dateEnd(value: String): Long? = try {
+        LocalDate.parse(value.trim()).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+    } catch (_: Exception) { null }
+
+    val startMillis = dateStart(fromDate)
+    val endMillis = dateEnd(toDate)
     val matches = vm.savedParts
-        .filter {
-            query.isBlank() ||
-                it.partNumber.contains(query, true) ||
-                it.name.contains(query, true) ||
-                vm.parts.any { part ->
-                    part.partNumber.equals(it.partNumber, true) &&
-                        part.location.contains(query, true)
-                }
+        .filter { saved ->
+            val assignedRows = vm.parts.filter { it.partNumber.equals(saved.partNumber, true) }
+            val queryMatch = query.isBlank() ||
+                saved.partNumber.contains(query, true) ||
+                saved.name.contains(query, true) ||
+                assignedRows.any { it.location.contains(query, true) }
+            val emptyLocationMatch = !emptyLocationsOnly || assignedRows.isEmpty()
+            val multipleLocationMatch = !multiplePartsLocationsOnly ||
+                assignedRows.any { (partsPerLocation[it.location.trim().uppercase()] ?: 0) > 1 }
+            val nameMatch = !hasNameOnly || saved.name.isNotBlank()
+            val dateMatch = (startMillis == null || saved.addedAt >= startMillis) &&
+                (endMillis == null || saved.addedAt <= endMillis)
+            queryMatch && emptyLocationMatch && multipleLocationMatch && nameMatch && dateMatch
         }
-        .sortedByDescending { it.activityAt }
+        .let { rows ->
+            if (sortByPartNumber) rows.sortedWith { a, b -> PartsLogic.naturalOrder.compare(a.partNumber, b.partNumber) }
+            else rows.sortedByDescending { it.activityAt }
+        }
 
     Column(
         Modifier
@@ -109,6 +141,39 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 )
             }
         )
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Filters & sorting", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(if (filtersExpanded) "Hide" else "Show", Modifier.clip(PillShape)
+                .clickable { filtersExpanded = !filtersExpanded }.padding(horizontal = 12.dp, vertical = 8.dp),
+                color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (filtersExpanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clip(Radius).background(c.surface2).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(emptyLocationsOnly, { emptyLocationsOnly = it }, label = { Text("Empty locations") })
+                    FilterChip(multiplePartsLocationsOnly, { multiplePartsLocationsOnly = it }, label = { Text("Multiple parts / location") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(hasNameOnly, { hasNameOnly = it }, label = { Text("Has part name") })
+                    FilterChip(sortByPartNumber, { sortByPartNumber = it }, label = { Text(if (sortByPartNumber) "Part number: 1–10" else "Sort: Recent") })
+                }
+                Text("Input date range (YYYY-MM-DD)", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillField(fromDate, { fromDate = it.take(10) }, "From date", Modifier.weight(1f), height = 48.dp, fontSize = 13.sp, forceUppercase = false)
+                    PillField(toDate, { toDate = it.take(10) }, "To date", Modifier.weight(1f), height = 48.dp, fontSize = 13.sp, forceUppercase = false)
+                }
+                Text("Invalid dates are ignored. Part number sorting uses natural numeric order.", color = c.muted, fontSize = 11.sp)
+            }
+        }
 
         Column(
             Modifier
