@@ -32,6 +32,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +59,14 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     } ?: ""
     val activeFilterCount = listOf(emptyLocationsOnly, multiplePartsLocationsOnly, hasNameOnly,
         selectedStartMillis != null || selectedEndMillis != null).count { it }
+    val startMillis = selectedStartMillis?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+    val endMillis = selectedEndMillis?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().plusDays(1)
+            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+    }
     val partsPerLocation = remember(vm.parts) {
         vm.parts.groupBy { it.location.trim().uppercase() }
             .mapValues { (_, rows) -> rows.map { it.partNumber.trim().uppercase() }.distinct().size }
@@ -73,8 +82,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             val multipleLocationMatch = !multiplePartsLocationsOnly ||
                 assignedRows.any { (partsPerLocation[it.location.trim().uppercase()] ?: 0) > 1 }
             val nameMatch = !hasNameOnly || saved.name.isNotBlank()
-            val dateMatch = (selectedStartMillis == null || saved.addedAt >= selectedStartMillis!!) &&
-                (selectedEndMillis == null || saved.addedAt <= selectedEndMillis!!)
+            val dateMatch = (startMillis == null || saved.addedAt >= startMillis) &&
+                (endMillis == null || saved.addedAt <= endMillis)
             queryMatch && emptyLocationMatch && multipleLocationMatch && nameMatch && dateMatch
         }
         .let { rows ->
