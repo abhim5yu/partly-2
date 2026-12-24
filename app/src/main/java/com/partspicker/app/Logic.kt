@@ -160,7 +160,7 @@ object PartsLogic {
                 val run = bases.subList(index, lastIndex + 1)
                 val members = run.flatMap { it.second }
                     .sortedWith(compareBy(naturalOrder) { it.item.value })
-                if (members.isNotEmpty() && (run.size > 1 || signature.size > 1)) {
+                if (members.isNotEmpty()) {
                     members.forEach { used.add(it.item.id) }
                     val firstBase = run.first()
                     val lastBase = run.last()
