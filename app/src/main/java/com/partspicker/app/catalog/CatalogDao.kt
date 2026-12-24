@@ -42,11 +42,17 @@ interface CatalogDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertFitments(fitments: List<PartFitmentEntity>)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM part_fitments WHERE partId = :partId AND make = :make AND model = :model AND yearFrom IS :yearFrom AND yearTo IS :yearTo AND chassis IS :chassis AND trim IS :trim)")
+    suspend fun fitmentExists(partId: String, make: String, model: String, yearFrom: Int?, yearTo: Int?, chassis: String?, trim: String?): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertInterchanges(interchanges: List<PartInterchangeEntity>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPrices(prices: List<PartPriceEntity>)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM part_prices WHERE partId = :partId AND amountMinor = :amountMinor AND currency = :currency AND source = :source)")
+    suspend fun priceExists(partId: String, amountMinor: Long, currency: String, source: String): Boolean
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMedia(media: List<PartMediaEntity>)
