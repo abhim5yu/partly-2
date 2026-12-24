@@ -90,7 +90,6 @@ private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedPar
         q.isEmpty() || part.partNumber.lowercase().contains(q) || part.location.lowercase().contains(q) ||
             savedParts.firstOrNull { it.partNumber.equals(part.partNumber, true) }?.name?.lowercase()?.contains(q) == true
     }
-    val rowComparator = compareBy(PartsLogic.naturalOrder) { it.location }.let { if (ascending) it else it.reversed() }
 
     val usedLower = parts.map { it.location.lowercase() }.toHashSet()
     val emptyRows = locations
@@ -100,7 +99,7 @@ private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedPar
 
     if (q.isNotEmpty()) {
         val partRows = matchingParts.map { ListRow(it.id, it.partNumber, it.variant, it.location, 0, false) }
-        val all = (partRows + emptyRows).sortedWith(rowComparator)
+        val all = (partRows + emptyRows).let { rows -> if (ascending) rows.sortedWith(compareBy(PartsLogic.naturalOrder) { it.location }) else rows.sortedWith(compareBy(PartsLogic.naturalOrder) { it.location }.reversed()) }
         return all to false
     }
 
