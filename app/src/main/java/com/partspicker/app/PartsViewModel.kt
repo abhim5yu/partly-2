@@ -12,12 +12,18 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class UpdateInfo(val version: String, val url: String)
 
 class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private val storage = Storage(app)
     private val updateRepository = UpdateRepository()
+
+    // Serialize location snapshots and skip stale writes when the switch is tapped rapidly.
+    private val locationSaveMutex = Mutex()
+    private var locationSaveVersion = 0L
 
     var parts by mutableStateOf<List<Part>>(emptyList()); private set
     var savedParts by mutableStateOf<List<SavedPart>>(emptyList()); private set
@@ -496,22 +502,40 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Applies the one-part-number rule to every location in a group. */
     fun setLocationGroupSinglePart(ids: Set<String>, enabled: Boolean): Boolean {
-        val selected = locations.filter { it.id in ids }
-        if (selected.isEmpty()) return false
+        if (ids.isEmpty()) return false
+
+        // Validate all selected locations in one pass over the parts list.
         if (enabled) {
-            val hasConflict = selected.any { item ->
-                parts.filter { locationKey(it.location) == locationKey(item.value) }
-                    .map { partKey(it.partNumber) }.distinct().size > 1
+            val selectedLocationKeys = locations
+                .asSequence()
+                .filter { it.id in ids }
+                .map { locationKey(it.value) }
+                .toSet()
+            val partKeysByLocation = parts
+                .asSequence()
+                .filter { locationKey(it.location) in selectedLocationKeys }
+                .groupBy { locationKey(it.location) }
+            val hasConflict = partKeysByLocation.values.any { occupants ->
+                occupants.asSequence().map { partKey(it.partNumber) }.distinct().take(2).count() > 1
             }
             if (hasConflict) return false
         }
-        // Update Compose state immediately; serialize and persist off the UI thread.
-        val updatedLocations = locations.map {
-            if (it.id in ids) it.copy(singlePartOnly = enabled) else it
+
+        // Optimistic update: Compose sees the new switch state immediately.
+        val updatedLocations = locations.map { item ->
+            if (item.id in ids) item.copy(singlePartOnly = enabled) else item
         }
         locations = updatedLocations
+
+        // Persist only the newest snapshot. The mutex prevents concurrent writes from
+        // completing out of order if the user toggles the switch repeatedly.
+        val saveVersion = ++locationSaveVersion
         viewModelScope.launch(Dispatchers.IO) {
-            storage.saveLocations(updatedLocations)
+            locationSaveMutex.withLock {
+                if (saveVersion == locationSaveVersion) {
+                    storage.saveLocations(updatedLocations)
+                }
+            }
         }
         return true
     }
