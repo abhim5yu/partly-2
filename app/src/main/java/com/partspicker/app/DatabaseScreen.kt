@@ -159,12 +159,12 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(emptyLocationsOnly, { emptyLocationsOnly = it }, label = { Text("Empty locations") })
-                    FilterChip(multiplePartsLocationsOnly, { multiplePartsLocationsOnly = it }, label = { Text("Multiple parts / location") })
+                    FilterChip(emptyLocationsOnly, { emptyLocationsOnly = !emptyLocationsOnly }, label = { Text("Empty locations") })
+                    FilterChip(multiplePartsLocationsOnly, { multiplePartsLocationsOnly = !multiplePartsLocationsOnly }, label = { Text("Multiple parts / location") })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(hasNameOnly, { hasNameOnly = it }, label = { Text("Has part name") })
-                    FilterChip(sortByPartNumber, { sortByPartNumber = it }, label = { Text(if (sortByPartNumber) "Part number: 1–10" else "Sort: Recent") })
+                    FilterChip(hasNameOnly, { hasNameOnly = !hasNameOnly }, label = { Text("Has part name") })
+                    FilterChip(sortByPartNumber, { sortByPartNumber = !sortByPartNumber }, label = { Text(if (sortByPartNumber) "Part number: 1–10" else "Sort: Recent") })
                 }
                 Text("Input date range (YYYY-MM-DD)", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
