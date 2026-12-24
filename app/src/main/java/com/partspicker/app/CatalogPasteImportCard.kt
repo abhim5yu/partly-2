@@ -126,6 +126,16 @@ private object CatalogPasteParser {
         return parsed.headers to parsed.rows.size
     }
 
+    fun sampleRows(csv: String): List<String> =
+        CatalogCsvParser.parse(csv).rows.take(3).map { row ->
+            listOfNotNull(
+                row.partNumber,
+                row.name,
+                listOfNotNull(row.make, row.model, row.trim).joinToString(" ").takeIf { it.isNotBlank() },
+                row.priceMinor?.let { "₹" + java.math.BigDecimal.valueOf(it, 2).toPlainString() }
+            ).joinToString("  ·  ")
+        }
+
     private fun csvCell(value: String): String =
         "\"" + value.replace("\"", "\"\"") + "\""
 
@@ -236,6 +246,9 @@ fun CatalogPasteImportCard() {
                             color = colors.muted, fontSize = 10.sp, fontFamily = FontFamily.Monospace
                         )
                     }
+                }
+                CatalogPasteParser.sampleRows(prepared.first).forEachIndexed { index, sample ->
+                    Text("${index + 1}. $sample", color = colors.text, fontSize = 11.sp, maxLines = 2)
                 }
                 Text(
                     "Rows with invalid part numbers or prices will be skipped and recorded. Vehicle fitment is saved as unverified.",
