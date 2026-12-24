@@ -181,11 +181,6 @@ fun PartsPickerApp(
                     onBack = { showSettings = false },
                     onExportBackup = onExportBackup,
                     onImportBackup = onImportBackup,
-                    onImportCatalog = {
-                        catalogImportLauncher.launch(
-                            arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel")
-                        )
-                    }
                 )
                 showDatabase -> DatabaseScreen(vm, onBack = { showDatabase = false }, onScan = onScan)
                 showLocations -> LocationsScreen(vm, onBack = { showLocations = false })
