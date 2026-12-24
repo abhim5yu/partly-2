@@ -49,6 +49,7 @@ object CatalogCsvParser {
         "partname" to "name",
         "part_name" to "name",
         "manufacturer" to "brand",
+        "manufacturer" to "brand",
         "manufacturername" to "brand",
         "manufacturer_code" to "manufacturer_code",
         "yearfrom" to "year_from",
