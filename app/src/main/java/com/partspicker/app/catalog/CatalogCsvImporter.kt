@@ -255,7 +255,9 @@ class CatalogCsvImporter(private val database: PartsCatalogDatabase) {
 
                 val make = row.make
                 val model = row.model
-                if (make != null && model != null) {
+                if (make != null && model != null && !dao.fitmentExists(
+                        part.id, make, model, row.yearFrom, row.yearTo, row.chassis, row.trim
+                    )) {
                     dao.insertFitments(
                         listOf(
                             PartFitmentEntity(
@@ -274,19 +276,22 @@ class CatalogCsvImporter(private val database: PartsCatalogDatabase) {
                     )
                 }
                 row.priceMinor?.let { amount ->
-                    dao.insertPrices(
-                        listOf(
-                            PartPriceEntity(
-                                id = UUID.randomUUID().toString(),
-                                partId = part.id,
-                                amountMinor = amount,
-                                currency = row.currency,
-                                priceType = "IMPORTED",
-                                source = row.sourceUrl ?: sourceName,
-                                observedAt = now
+                    val priceSource = row.sourceUrl ?: sourceName
+                    if (!dao.priceExists(part.id, amount, row.currency, priceSource)) {
+                        dao.insertPrices(
+                            listOf(
+                                PartPriceEntity(
+                                    id = UUID.randomUUID().toString(),
+                                    partId = part.id,
+                                    amountMinor = amount,
+                                    currency = row.currency,
+                                    priceType = "IMPORTED",
+                                    source = priceSource,
+                                    observedAt = now
+                                )
                             )
                         )
-                    )
+                    }
                 }
                 dao.insertProvenance(
                     listOf(
@@ -295,7 +300,7 @@ class CatalogCsvImporter(private val database: PartsCatalogDatabase) {
                             partId = part.id,
                             fieldName = "part_number",
                             sourceType = "CSV_IMPORT",
-                            sourceReference = fileName,
+                            sourceReference = row.sourceUrl ?: fileName,
                             confidence = 1f,
                             verified = false,
                             capturedAt = now
