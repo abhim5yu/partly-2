@@ -145,7 +145,7 @@ class PartsLogicTest {
     @Test
     fun bulkModelParserSkipsMalformedLinesWithoutDroppingValidRows() {
         val result = PartsLogic.parseBulkModelLines(
-            "PN100 Model One\\ninvalid\\nPN200, Model Two"
+            "PN100 Model One\ninvalid\nPN200, Model Two"
         )
 
         assertEquals(listOf("PN100" to "Model One", "PN200" to "Model Two"), result.rows)
