@@ -68,12 +68,14 @@ fun SettingsScreen(
     vm: PartsViewModel,
     onBack: () -> Unit,
     onExportBackup: () -> Unit = {},
-    onImportBackup: () -> Unit = {}
+    onImportBackup: () -> Unit = {},
+    onImportCatalog: () -> Unit = {}
 ) {
     val c = LocalAppColors.current
     var backupOpen by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
     var aiImportOpen by remember { mutableStateOf(false) }
+    var catalogImportOpen by remember { mutableStateOf(false) }
 
     // The Back dock refracts whatever is recorded here (see Glass.kt). The dock is a sibling of
     // this box, so it never ends up inside its own backdrop.
@@ -145,6 +147,29 @@ fun SettingsScreen(
 
             item { SettingsLabel("AI Import", compact = true) }
             item { AiImportCard(vm, open = aiImportOpen, onToggle = { aiImportOpen = !aiImportOpen }) }
+
+            item { SettingsLabel("Parts catalog", compact = true) }
+            item {
+                CollapsibleCard(
+                    title = "Import parts catalog (CSV)",
+                    open = catalogImportOpen,
+                    onToggle = { catalogImportOpen = !catalogImportOpen }
+                ) {
+                    Text(
+                        "Import part numbers, names, brands, vehicle fitment and optional prices. Required column: part_number. Existing non-empty details are preserved; imported fitment is marked unverified.",
+                        color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium
+                    )
+                    PillButton(
+                        "Choose CSV file",
+                        onClick = onImportCatalog,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    StatusText(
+                        vm.catalogImportStatus,
+                        if (vm.catalogImportStatus.contains("failed", ignoreCase = true)) c.error else c.success
+                    )
+                }
+            }
 
             item { SettingsLabel("Backup & restore", compact = true) }
             item {

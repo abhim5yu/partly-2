@@ -36,6 +36,10 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { vm.importBackup(it) }
         }
+    private val catalogImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { vm.importCatalogCsv(it) }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -172,7 +176,17 @@ fun PartsPickerApp(
 
             when {
                 showOnboarding -> OnboardingScreen(onComplete = completeOnboarding)
-                showSettings -> SettingsScreen(vm, onBack = { showSettings = false }, onExportBackup, onImportBackup)
+                showSettings -> SettingsScreen(
+                    vm,
+                    onBack = { showSettings = false },
+                    onExportBackup = onExportBackup,
+                    onImportBackup = onImportBackup,
+                    onImportCatalog = {
+                        catalogImportLauncher.launch(
+                            arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel")
+                        )
+                    }
+                )
                 showDatabase -> DatabaseScreen(vm, onBack = { showDatabase = false }, onScan = onScan)
                 showLocations -> LocationsScreen(vm, onBack = { showLocations = false })
                 else -> MainScreen(

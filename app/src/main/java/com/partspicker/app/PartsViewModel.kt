@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.partspicker.app.catalog.CatalogCsvImporter
+import com.partspicker.app.catalog.PartsCatalogDatabase
 
 data class UpdateInfo(val version: String, val url: String)
 
@@ -51,6 +53,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var locArmedPartId by mutableStateOf<String?>(null); private set
     var editingPartId by mutableStateOf<String?>(null)
     var backupStatus by mutableStateOf("")
+    var catalogImportStatus by mutableStateOf("")
 
     var updateInfo by mutableStateOf<UpdateInfo?>(null); private set
     private var updateCheckStarted = false
@@ -710,6 +713,40 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteLocations(ids: Set<String>) {
         locations = locations.filterNot { it.id in ids }
         storage.saveLocations(locations)
+    }
+
+
+    fun importCatalogCsv(uri: Uri) {
+        catalogImportStatus = "Importing catalog…"
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val resolver = getApplication<Application>().contentResolver
+                val bytes = resolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 20 * 1024 * 1024) { "CSV file must be 20 MB or smaller." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: throw IllegalStateException("Could not open the selected CSV file.")
+                val csv = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
+                val summary = CatalogCsvImporter(
+                    PartsCatalogDatabase.getInstance(getApplication<Application>())
+                ).import(csv, sourceName = "CSV", fileName = "catalog.csv")
+                withContext(Dispatchers.Main) {
+                    catalogImportStatus = "Imported ${summary.importedRows}; skipped ${summary.skippedRows}."
+                }
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) {
+                    catalogImportStatus = "Import failed: ${error.message ?: "Invalid CSV file."}"
+                }
+            }
+        }
     }
 
     fun exportBackup(uri: Uri) {

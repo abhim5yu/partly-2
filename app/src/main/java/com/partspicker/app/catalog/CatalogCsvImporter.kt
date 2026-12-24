@@ -78,7 +78,7 @@ object CatalogCsvParser {
                 issues += CatalogCsvIssue(record.rowNumber, raw, "MISSING_PART_NUMBER", "Part number is blank.")
                 return@forEachIndexed
             }
-            if (pn.length > 64 || pn.any { it.isWhitespace() || it.isISOControl() }) {
+            if (!PartNumberNormalizer.isPlausible(pn)) {
                 issues += CatalogCsvIssue(record.rowNumber, raw, "INVALID_PART_NUMBER", "Part number contains unsupported characters.")
                 return@forEachIndexed
             }
