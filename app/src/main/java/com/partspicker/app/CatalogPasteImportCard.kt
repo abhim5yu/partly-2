@@ -1,6 +1,7 @@
 package com.partspicker.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -163,6 +164,7 @@ fun CatalogPasteImportCard() {
             Text(
                 if (expanded) "Close" else "Open",
                 Modifier.clip(RoundedCornerShape(20.dp)).background(colors.surface2)
+                    .clickable { expanded = !expanded }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
             )
@@ -175,6 +177,7 @@ fun CatalogPasteImportCard() {
             Text(
                 "Open importer",
                 Modifier.clip(RoundedCornerShape(12.dp)).background(colors.surface2)
+                    .clickable { expanded = true }
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
             )
