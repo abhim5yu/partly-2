@@ -10,50 +10,55 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
-import java.time.LocalDate
+import java.time.Instant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    var filtersExpanded by remember { mutableStateOf(false) }
+    var filterMenuExpanded by remember { mutableStateOf(false) }
+    var datePickerOpen by remember { mutableStateOf(false) }
     var emptyLocationsOnly by remember { mutableStateOf(false) }
     var multiplePartsLocationsOnly by remember { mutableStateOf(false) }
     var hasNameOnly by remember { mutableStateOf(false) }
-    var sortByPartNumber by remember { mutableStateOf(false) }
-    var fromDate by remember { mutableStateOf("") }
-    var toDate by remember { mutableStateOf("") }
-
+    var selectedStartMillis by remember { mutableStateOf<Long?>(null) }
+    var selectedEndMillis by remember { mutableStateOf<Long?>(null) }
+    var sortOrder by remember { mutableStateOf("time_desc") }
+    val dateRangeState = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = selectedStartMillis,
+        initialSelectedEndDateMillis = selectedEndMillis
+    )
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
+    fun formatDate(millis: Long?): String = millis?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormatter)
+    } ?: ""
+    val activeFilterCount = listOf(emptyLocationsOnly, multiplePartsLocationsOnly, hasNameOnly,
+        selectedStartMillis != null || selectedEndMillis != null).count { it }
     val partsPerLocation = remember(vm.parts) {
         vm.parts.groupBy { it.location.trim().uppercase() }
             .mapValues { (_, rows) -> rows.map { it.partNumber.trim().uppercase() }.distinct().size }
     }
-    fun dateStart(value: String): Long? = try {
-        LocalDate.parse(value.trim()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    } catch (_: Exception) { null }
-    fun dateEnd(value: String): Long? = try {
-        LocalDate.parse(value.trim()).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
-    } catch (_: Exception) { null }
-
-    val startMillis = dateStart(fromDate)
-    val endMillis = dateEnd(toDate)
     val matches = vm.savedParts
         .filter { saved ->
             val assignedRows = vm.parts.filter { it.partNumber.equals(saved.partNumber, true) }
@@ -65,13 +70,19 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             val multipleLocationMatch = !multiplePartsLocationsOnly ||
                 assignedRows.any { (partsPerLocation[it.location.trim().uppercase()] ?: 0) > 1 }
             val nameMatch = !hasNameOnly || saved.name.isNotBlank()
-            val dateMatch = (startMillis == null || saved.addedAt >= startMillis) &&
-                (endMillis == null || saved.addedAt <= endMillis)
+            val dateMatch = (selectedStartMillis == null || saved.addedAt >= selectedStartMillis!!) &&
+                (selectedEndMillis == null || saved.addedAt <= selectedEndMillis!!)
             queryMatch && emptyLocationMatch && multipleLocationMatch && nameMatch && dateMatch
         }
         .let { rows ->
-            if (sortByPartNumber) rows.sortedWith { a, b -> PartsLogic.naturalOrder.compare(a.partNumber, b.partNumber) }
-            else rows.sortedByDescending { it.activityAt }
+            when (sortOrder) {
+                "time_asc" -> rows.sortedBy { it.activityAt }
+                "part_asc" -> rows.sortedWith { a, b -> PartsLogic.naturalOrder.compare(a.partNumber, b.partNumber) }
+                "part_desc" -> rows.sortedWith { a, b -> PartsLogic.naturalOrder.compare(b.partNumber, a.partNumber) }
+                "location_asc" -> rows.sortedBy { part -> vm.parts.filter { it.partNumber.equals(part.partNumber, true) }.minOfOrNull { it.location.lowercase() } ?: "" }
+                "location_desc" -> rows.sortedByDescending { part -> vm.parts.filter { it.partNumber.equals(part.partNumber, true) }.minOfOrNull { it.location.lowercase() } ?: "" }
+                else -> rows.sortedByDescending { it.activityAt }
+            }
         }
 
     Column(
@@ -143,35 +154,88 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
         )
 
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Filters & sorting", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(if (filtersExpanded) "Hide" else "Show", Modifier.clip(PillShape)
-                .clickable { filtersExpanded = !filtersExpanded }.padding(horizontal = 12.dp, vertical = 8.dp),
-                color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Box {
+                Surface(onClick = { filterMenuExpanded = true }, shape = RoundedCornerShape(50),
+                    color = c.surface2, contentColor = c.text,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, c.muted.copy(alpha = 0.22f))) {
+                    Row(Modifier.height(42.dp).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(Icons.Filled.Tune, null, tint = c.accent, modifier = Modifier.size(18.dp))
+                        Text(if (activeFilterCount > 0) "Filter & Sort ($activeFilterCount)" else "Filter & Sort",
+                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Filled.ArrowDropDown, null, tint = c.muted, modifier = Modifier.size(19.dp))
+                    }
+                }
+                DropdownMenu(filterMenuExpanded, { filterMenuExpanded = false },
+                    modifier = Modifier.background(c.surface2, RoundedCornerShape(16.dp))) {
+                    Text("FILTERS", Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                        color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    @Composable fun filterItem(label: String, checked: Boolean, toggle: () -> Unit) {
+                        DropdownMenuItem(text = { Text(label, fontSize = 13.sp, color = c.text) },
+                            onClick = toggle,
+                            trailingIcon = if (checked) ({ Icon(Icons.Filled.Check, null, tint = c.accent) }) else null)
+                    }
+                    filterItem("Empty locations", emptyLocationsOnly) { emptyLocationsOnly = !emptyLocationsOnly }
+                    filterItem("Multiple parts / location", multiplePartsLocationsOnly) { multiplePartsLocationsOnly = !multiplePartsLocationsOnly }
+                    filterItem("Has part name", hasNameOnly) { hasNameOnly = !hasNameOnly }
+                    DropdownMenuItem(text = { Text("Date range...", fontSize = 13.sp, color = c.text) },
+                        onClick = { filterMenuExpanded = false; datePickerOpen = true },
+                        trailingIcon = { Icon(Icons.Filled.DateRange, null, tint = c.accent) })
+                    HorizontalDivider(color = Color(0xFF3A342C))
+                    Text("SORT ORDER", Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                        color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    listOf("time_desc" to "Time: Newest first (Desc)", "time_asc" to "Time: Oldest first (Asc)",
+                        "part_asc" to "Part number: A–Z (Asc)", "part_desc" to "Part number: Z–A (Desc)",
+                        "location_asc" to "Location: A–Z (Asc)", "location_desc" to "Location: Z–A (Desc)").forEach { (key, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label, fontSize = 12.sp, color = if (sortOrder == key) c.accent else c.text,
+                                fontWeight = if (sortOrder == key) FontWeight.Bold else FontWeight.Normal) },
+                            onClick = { sortOrder = key; filterMenuExpanded = false },
+                            trailingIcon = if (sortOrder == key) ({ Icon(Icons.Filled.RadioButtonChecked, null, tint = c.accent, modifier = Modifier.size(18.dp)) }) else null)
+                    }
+                    if (activeFilterCount > 0) {
+                        HorizontalDivider(color = Color(0xFF3A342C))
+                        DropdownMenuItem(text = { Text("Reset filters", color = c.accent, fontWeight = FontWeight.Bold) },
+                            onClick = {
+                                emptyLocationsOnly = false; multiplePartsLocationsOnly = false; hasNameOnly = false
+                                selectedStartMillis = null; selectedEndMillis = null; filterMenuExpanded = false
+                            })
+                    }
+                }
+            }
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (emptyLocationsOnly) InputChip(true, { emptyLocationsOnly = false },
+                    label = { Text("Empty locations", fontSize = 11.sp) })
+                if (multiplePartsLocationsOnly) InputChip(true, { multiplePartsLocationsOnly = false },
+                    label = { Text("Multiple parts / location", fontSize = 11.sp) })
+                if (hasNameOnly) InputChip(true, { hasNameOnly = false },
+                    label = { Text("Has part name", fontSize = 11.sp) })
+                if (selectedStartMillis != null || selectedEndMillis != null) {
+                    val dateLabel = listOf(formatDate(selectedStartMillis), formatDate(selectedEndMillis))
+                        .filter { it.isNotBlank() }.joinToString(" – ")
+                    InputChip(true, { selectedStartMillis = null; selectedEndMillis = null },
+                        label = { Text(dateLabel, fontSize = 11.sp) },
+                        trailingIcon = { Icon(Icons.Filled.DateRange, null, modifier = Modifier.size(14.dp)) })
+                }
+            }
         }
-        if (filtersExpanded) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(Radius).background(c.surface2).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(emptyLocationsOnly, { emptyLocationsOnly = !emptyLocationsOnly }, label = { Text("Empty locations") })
-                    FilterChip(multiplePartsLocationsOnly, { multiplePartsLocationsOnly = !multiplePartsLocationsOnly }, label = { Text("Multiple parts / location") })
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(hasNameOnly, { hasNameOnly = !hasNameOnly }, label = { Text("Has part name") })
-                    FilterChip(sortByPartNumber, { sortByPartNumber = !sortByPartNumber }, label = { Text(if (sortByPartNumber) "Part number: 1–10" else "Sort: Recent") })
-                }
-                Text("Input date range (YYYY-MM-DD)", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillField(fromDate, { fromDate = it.take(10) }, "From date", Modifier.weight(1f), height = 48.dp, fontSize = 13.sp, forceUppercase = false)
-                    PillField(toDate, { toDate = it.take(10) }, "To date", Modifier.weight(1f), height = 48.dp, fontSize = 13.sp, forceUppercase = false)
-                }
-                Text("Invalid dates are ignored. Part number sorting uses natural numeric order.", color = c.muted, fontSize = 11.sp)
+        if (datePickerOpen) {
+            DatePickerDialog(onDismissRequest = { datePickerOpen = false },
+                confirmButton = { TextButton(onClick = {
+                    selectedStartMillis = dateRangeState.selectedStartDateMillis
+                    selectedEndMillis = dateRangeState.selectedEndDateMillis
+                    datePickerOpen = false
+                }) { Text("Apply", color = c.accent) } },
+                dismissButton = { TextButton(onClick = { datePickerOpen = false }) { Text("Cancel", color = c.muted) } },
+                colors = DatePickerDefaults.colors(containerColor = c.surface2)) {
+                DateRangePicker(state = dateRangeState, title = {
+                    Text("Filter by input date", Modifier.padding(start = 24.dp, top = 16.dp))
+                }, showModeToggle = false)
             }
         }
 
