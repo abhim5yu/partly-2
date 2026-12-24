@@ -19,7 +19,7 @@ import androidx.room.RoomDatabase
         ImportRowIssueEntity::class
     ],
     version = 1,
-    exportSchema = true
+    exportSchema = false
 )
 abstract class PartsCatalogDatabase : RoomDatabase() {
     abstract fun catalogDao(): CatalogDao

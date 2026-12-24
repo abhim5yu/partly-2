@@ -52,9 +52,6 @@ android {
     }
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-}
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
