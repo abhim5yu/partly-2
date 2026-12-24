@@ -196,7 +196,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                if (query.isBlank()) "No parts saved yet." else "No matching parts.",
+                                if (vm.savedParts.isEmpty()) "No parts saved yet." else "No matching parts.",
                                 color = c.muted,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
