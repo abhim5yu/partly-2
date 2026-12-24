@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -64,7 +65,7 @@ from vehicle make. Prefer official OEM/catalogue sources and show the source URL
 private object CatalogPasteParser {
     private val columns = listOf(
         "part_number", "name", "brand", "manufacturer_code", "make", "model",
-        "year_from", "year_to", "chassis", "trim", "price", "currency"
+        "year_from", "year_to", "chassis", "trim", "price", "currency", "source_url"
     )
 
     fun toCsv(raw: String): String {
@@ -100,6 +101,7 @@ private object CatalogPasteParser {
                         "trim" -> listOf("trim", "variant", "vehicle_variant")
                         "price" -> listOf("price", "price_inr", "amount")
                         "currency" -> listOf("currency")
+                        "source_url" -> listOf("source_url", "source", "url")
                         else -> listOf(column)
                     }
                     val value = aliases.firstNotNullOfOrNull { key ->
