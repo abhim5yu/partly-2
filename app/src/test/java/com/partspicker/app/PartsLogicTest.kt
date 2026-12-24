@@ -94,7 +94,7 @@ class PartsLogicTest {
     @Test
     fun rangeGenerationRejectsDescendingAndOversizedRanges() {
         val descending = PartsLogic.computeRangeCodes("13A0103", "13A0101", "", "")
-        val oversized = PartsLogic.computeRangeCodes("13A0000", "13A2000", "", "")
+        val oversized = PartsLogic.computeRangeCodes("13A0000", "13A2001", "", "")
 
         assertEquals(null, descending.codes)
         assertTrue(descending.error.orEmpty().contains("higher"))
