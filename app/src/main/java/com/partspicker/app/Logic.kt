@@ -143,18 +143,17 @@ object PartsLogic {
 
         parsed.groupBy { it.prefix }.toSortedMap().forEach { (prefix, entries) ->
             val byNumber = entries.groupBy { it.number }.toSortedMap()
-            val bases = byNumber.mapNotNull { (number, rows) ->
+            val bases = byNumber.map { (number, rows) ->
                 val suffixes = rows.map { it.suffix }.distinct().sortedWith(naturalOrder)
-                if (suffixes.size == 1 || suffixesAreConsecutive(suffixes)) Triple(number, rows, suffixes)
-                else null
+                Triple(number, rows, suffixes)
             }
             var index = 0
             while (index < bases.size) {
-                val signature = bases[index].third
                 var lastIndex = index
+                // Consecutive base numbers stay together even when some bases have
+                // more suffixes than others (for example E1-E2 beside E1-E3).
                 while (lastIndex + 1 < bases.size &&
-                    bases[lastIndex + 1].first == bases[lastIndex].first + 1 &&
-                    bases[lastIndex + 1].third == signature
+                    bases[lastIndex + 1].first == bases[lastIndex].first + 1
                 ) lastIndex++
 
                 val run = bases.subList(index, lastIndex + 1)
@@ -166,8 +165,11 @@ object PartsLogic {
                     val lastBase = run.last()
                     val firstCode = prefix + firstBase.first.toString().padStart(firstBase.second.first().width, '0')
                     val lastCode = prefix + lastBase.first.toString().padStart(lastBase.second.first().width, '0')
-                    val suffixRange = if (signature.size == 1) signature.first()
-                        else "${signature.first()}-${signature.last()}"
+                    val allSuffixes = run.flatMap { it.third }.distinct().sortedWith(naturalOrder)
+                    val suffixRange = when {
+                        allSuffixes.size == 1 -> allSuffixes.first()
+                        suffixesAreConsecutive(allSuffixes) -> "${allSuffixes.first()}-${allSuffixes.last()}"
+                        else -> allSuffixes.joinToString(", ")
                     val baseRange = if (firstBase.first == lastBase.first) firstCode
                         else "$firstCode – $lastCode"
                     output += "$baseRange ($suffixRange)" to members.map { it.item }
