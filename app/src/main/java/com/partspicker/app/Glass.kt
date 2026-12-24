@@ -362,21 +362,26 @@ fun GlassPill(
     )
 
     val activePreset = NAV_PRESETS.firstOrNull { it.style == style }?.name
-    val neon = activePreset == "Neon Glow"
-    val oled = activePreset == "OLED Obsidian"
+    val neon = activePreset == "Neon Outline"
+    val oled = activePreset == "OLED Black"
     val matte = activePreset == "Solid Matte"
+    val paper = activePreset == "Paper Flat"
+    val ceramic = activePreset == "Ceramic"
     val brutal = activePreset == "Neo-Brutalist"
+    val glassPreset = activePreset == "Frosted Glass" || activePreset == "Smoked Glass"
     val solidFill = when {
-        neon -> Color(0xFF141210)
         oled -> Color.Black
-        matte -> Color(0xFF24211E)
+        matte -> Color(0xFF29251F)
+        paper -> Color(0xFFF4F1EA)
+        ceramic -> Color(0xFFE5DED1)
+        neon -> Color(0xFF171411)
         else -> null
     }
     // Choose content contrast from the actual solid preset fill first; tint alone
     // is not enough for presets such as Neon Glow, OLED Obsidian and Solid Matte.
     val textColor = when {
         solidFill != null && solidFill.luminance() < 0.5f -> Color(0xFFF5F1EA)
-        solidFill != null -> Color(0xFF1B1814)
+        solidFill != null -> Color(0xFF24211E)
         style.tint > 0.35f -> Color(0xFF1B1814)
         style.tint < -0.35f -> Color(0xFFF5F1EA)
         else -> c.text
@@ -384,10 +389,13 @@ fun GlassPill(
 
     val backdrop = LocalGlassBackdrop.current
     val glassFill: Modifier = when {
-        solidFill != null || brutal -> Modifier.background(solidFill ?: fallbackFill)
-        backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+        // Only the two glass presets use backdrop blur/refraction. Every other preset
+        // is rendered as an opaque or clean flat surface so it cannot look like glass.
+        glassPreset && backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
             Modifier.refractiveBackdrop(backdrop, style, fallbackFill, veil)
-        else -> Modifier.background(fallbackFill)
+        glassPreset -> Modifier.background(fallbackFill)
+        solidFill != null || brutal -> Modifier.background(solidFill ?: c.surface)
+        else -> Modifier.background(Color.Transparent)
     }
 
     var touch by remember { mutableStateOf<Offset?>(null) }
@@ -535,30 +543,17 @@ private data class NavPreset(
 )
 
 private val NAV_PRESETS = listOf(
-    NavPreset("Clear", "Glass", 0.94f, GlassStyle(blur = 0f, radius = 1f, borderOpacity = 0.82f, shadow = 0.30f, refraction = 0.72f, specular = 0.72f, thickness = 0.12f, chromatic = 0.25f, compact = 0.55f, margin = 0.10f, spacing = 0.48f, activeTabStyle = 0.42f)),
-    NavPreset("Frosted", "Glass", 0.58f, GlassStyle(blur = 0.48f, radius = 1f, borderOpacity = 0.90f, shadow = 0.48f, tint = 0.18f, grain = 0.10f, refraction = 0.34f, specular = 0.62f, thickness = 0.28f, chromatic = 0.10f, compact = 0.52f, margin = 0.12f, spacing = 0.50f, activeTabStyle = 0.58f)),
-    NavPreset("Smoked", "Glass", 0.42f, GlassStyle(blur = 0.38f, radius = 1f, borderOpacity = 0.68f, shadow = 0.62f, tint = -0.62f, grain = 0.18f, refraction = 0.48f, specular = 0.48f, thickness = 0.52f, chromatic = 0.16f, compact = 0.50f, margin = 0.14f, spacing = 0.48f, activeTabStyle = 0.72f)),
-    NavPreset("Liquid Glass", "Glass", 0.76f, GlassStyle(blur = 0.22f, radius = 1f, borderOpacity = 1f, shadow = 0.46f, tint = 0.08f, grain = 0.04f, refraction = 0.94f, specular = 1f, thickness = 0.22f, chromatic = 0.72f, compact = 0.58f, margin = 0.08f, spacing = 0.58f, shimmer = true, activeTabStyle = 0.80f)),
-    NavPreset("Aurora Tint", "Ambient", 0.70f, GlassStyle(blur = 0.58f, radius = 1f, borderOpacity = 0.76f, shadow = 0.52f, tint = 0.36f, grain = 0.16f, refraction = 0.42f, specular = 0.82f, thickness = 0.18f, chromatic = 0.58f, compact = 0.54f, margin = 0.12f, spacing = 0.52f, shimmer = true, activeTabStyle = 0.86f)),
-    NavPreset("Acrylic Noise", "Glass", 0.66f, GlassStyle(blur = 0.62f, radius = 0.88f, borderOpacity = 0.82f, shadow = 0.44f, tint = 0.10f, grain = 0.88f, refraction = 0.26f, specular = 0.58f, thickness = 0.24f, chromatic = 0.18f, compact = 0.48f, margin = 0.10f, spacing = 0.48f, activeTabStyle = 0.52f)),
-    NavPreset("Prism Edge", "Glass", 0.72f, GlassStyle(blur = 0.30f, radius = 1f, borderOpacity = 1f, shadow = 0.50f, tint = 0.02f, grain = 0.06f, refraction = 0.86f, specular = 1f, thickness = 0.34f, chromatic = 1f, compact = 0.56f, margin = 0.10f, spacing = 0.54f, activeTabStyle = 0.92f)),
-    NavPreset("Solid Matte", "Solid", 0.08f, GlassStyle(blur = 0f, radius = 0.78f, borderOpacity = 0.22f, shadow = 0.24f, tint = -0.12f, grain = 0f, refraction = 0f, specular = 0.08f, thickness = 0.08f, chromatic = 0f, compact = 0.48f, margin = 0.08f, spacing = 0.48f, activeTabStyle = 0.36f)),
-    NavPreset("OLED Obsidian", "Solid", 0.02f, GlassStyle(blur = 0f, radius = 1f, borderOpacity = 0.34f, shadow = 0.16f, tint = -0.92f, grain = 0f, refraction = 0f, specular = 0.04f, thickness = 0.12f, chromatic = 0f, compact = 0.50f, margin = 0.06f, spacing = 0.50f, activeTabStyle = 0.90f)),
-    NavPreset("Neomorphic", "Solid", 0.04f, GlassStyle(blur = 0f, radius = 0.92f, borderOpacity = 0.12f, shadow = 0.88f, tint = 0.22f, grain = 0f, refraction = 0f, specular = 0.20f, thickness = 0.52f, chromatic = 0f, compact = 0.52f, margin = 0.10f, spacing = 0.54f, activeTabStyle = 0.46f)),
-    NavPreset("Neo-Brutalist", "Solid", 0f, GlassStyle(blur = 0f, radius = 0.18f, borderOpacity = 1f, shadow = 0.90f, tint = -0.04f, grain = 0f, refraction = 0f, specular = 0.10f, thickness = 0f, chromatic = 0f, compact = 0.42f, margin = 0.06f, spacing = 0.44f, activeTabStyle = 1f)),
-    NavPreset("Ceramic", "Solid", 0.12f, GlassStyle(blur = 0f, radius = 0.82f, borderOpacity = 0.48f, shadow = 0.42f, tint = 0.28f, grain = 0.02f, refraction = 0f, specular = 0.48f, thickness = 0.24f, chromatic = 0f, compact = 0.58f, margin = 0.12f, spacing = 0.52f, activeTabStyle = 0.54f)),
-    NavPreset("Paper", "Solid", 0.18f, GlassStyle(blur = 0f, radius = 0.62f, borderOpacity = 0.26f, shadow = 0.18f, tint = 0.52f, grain = 0.20f, refraction = 0f, specular = 0.10f, thickness = 0.06f, chromatic = 0f, compact = 0.46f, margin = 0.08f, spacing = 0.44f, activeTabStyle = 0.28f)),
-    NavPreset("Brushed Metal", "Solid", 0.20f, GlassStyle(blur = 0f, radius = 0.72f, borderOpacity = 0.72f, shadow = 0.38f, tint = -0.18f, grain = 0.48f, refraction = 0.08f, specular = 0.78f, thickness = 0.42f, chromatic = 0.10f, compact = 0.50f, margin = 0.10f, spacing = 0.50f, activeTabStyle = 0.66f)),
-    NavPreset("Leather", "Solid", 0.14f, GlassStyle(blur = 0f, radius = 0.72f, borderOpacity = 0.38f, shadow = 0.60f, tint = -0.32f, grain = 0.72f, refraction = 0f, specular = 0.12f, thickness = 0.24f, chromatic = 0f, compact = 0.52f, margin = 0.10f, spacing = 0.52f, activeTabStyle = 0.42f)),
-    NavPreset("Neon Glow", "Ambient", 0.56f, GlassStyle(blur = 0.22f, radius = 1f, borderOpacity = 1f, shadow = 1f, tint = -0.34f, grain = 0.08f, refraction = 0.18f, specular = 1f, thickness = 0.08f, chromatic = 0.82f, compact = 0.54f, margin = 0.12f, spacing = 0.56f, shimmer = true, activeTabStyle = 1f)),
-    NavPreset("Spotlight", "Ambient", 0.64f, GlassStyle(blur = 0.34f, radius = 1f, borderOpacity = 0.84f, shadow = 0.74f, tint = 0.08f, grain = 0.02f, refraction = 0.36f, specular = 0.92f, thickness = 0.18f, chromatic = 0.28f, compact = 0.54f, margin = 0.10f, spacing = 0.52f, shimmer = true, activeTabStyle = 0.94f)),
-    NavPreset("Pulse Dot", "Ambient", 0.50f, GlassStyle(blur = 0.20f, radius = 1f, borderOpacity = 0.72f, shadow = 0.46f, tint = 0.02f, grain = 0f, refraction = 0.20f, specular = 0.54f, thickness = 0.10f, chromatic = 0.16f, compact = 0.44f, margin = 0.08f, spacing = 0.42f, activeTabStyle = 1f)),
-    NavPreset("Outline", "Solid", 0.92f, GlassStyle(blur = 0f, radius = 0.82f, borderOpacity = 1f, shadow = 0.12f, tint = 0f, grain = 0f, refraction = 0f, specular = 0.18f, thickness = 0f, chromatic = 0f, compact = 0.48f, margin = 0.08f, spacing = 0.48f, activeTabStyle = 0.76f)),
-    NavPreset("Minimal Dock", "Layout", 0.70f, GlassStyle(blur = 0.08f, radius = 1f, borderOpacity = 0.18f, shadow = 0.20f, tint = 0f, grain = 0f, refraction = 0.12f, specular = 0.18f, thickness = 0.04f, chromatic = 0f, compact = 0.20f, margin = 0.34f, spacing = 0.22f, activeTabStyle = 0.26f)),
-    NavPreset("Split Action", "Layout", 0.62f, GlassStyle(blur = 0.28f, radius = 0.82f, borderOpacity = 0.62f, shadow = 0.48f, tint = 0.08f, grain = 0.04f, refraction = 0.28f, specular = 0.52f, thickness = 0.18f, chromatic = 0.12f, compact = 0.40f, margin = 0.18f, spacing = 0.86f, activeTabStyle = 0.72f)),
-    NavPreset("Scroll-Shrink", "Layout", 0.66f, GlassStyle(blur = 0.24f, radius = 1f, borderOpacity = 0.72f, shadow = 0.38f, tint = 0.04f, grain = 0f, refraction = 0.24f, specular = 0.44f, thickness = 0.12f, chromatic = 0.10f, compact = 0.12f, margin = 0.22f, spacing = 0.34f, activeTabStyle = 0.62f)),
-    NavPreset("Expanding Pill", "Layout", 0.74f, GlassStyle(blur = 0.32f, radius = 1f, borderOpacity = 0.90f, shadow = 0.52f, tint = 0.12f, grain = 0.02f, refraction = 0.46f, specular = 0.68f, thickness = 0.18f, chromatic = 0.22f, compact = 0.86f, margin = 0.12f, spacing = 0.78f, shimmer = true, activeTabStyle = 0.88f)),
-    NavPreset("Full-Width Docked", "Layout", 0.44f, GlassStyle(blur = 0.36f, radius = 0.36f, borderOpacity = 0.52f, shadow = 0.42f, tint = 0.02f, grain = 0f, refraction = 0.20f, specular = 0.38f, thickness = 0.14f, chromatic = 0.08f, compact = 0.34f, margin = 0f, spacing = 0.60f, activeTabStyle = 0.68f))
+    NavPreset("Frosted Glass", "Glass", 0.58f, GlassStyle(blur = 0.48f, radius = 1f, borderOpacity = 0.90f, shadow = 0.48f, tint = 0.18f, grain = 0.10f, refraction = 0.34f, specular = 0.62f, thickness = 0.28f, chromatic = 0.10f, compact = 0.52f, margin = 0.12f, spacing = 0.50f, activeTabStyle = 0.58f)),
+    NavPreset("Smoked Glass", "Glass", 0.42f, GlassStyle(blur = 0.38f, radius = 1f, borderOpacity = 0.68f, shadow = 0.62f, tint = -0.62f, grain = 0.18f, refraction = 0.48f, specular = 0.48f, thickness = 0.52f, chromatic = 0.16f, compact = 0.50f, margin = 0.14f, spacing = 0.48f, activeTabStyle = 0.72f)),
+    NavPreset("Solid Matte", "Solid", 0f, GlassStyle(blur = 0f, radius = 0.72f, borderOpacity = 0.18f, shadow = 0.20f, tint = -0.12f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.48f, margin = 0.08f, spacing = 0.48f, activeTabStyle = 0.48f)),
+    NavPreset("OLED Black", "Solid", 0f, GlassStyle(blur = 0f, radius = 1f, borderOpacity = 0.22f, shadow = 0f, tint = -0.92f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.50f, margin = 0.06f, spacing = 0.50f, activeTabStyle = 0.90f)),
+    NavPreset("Paper Flat", "Solid", 0f, GlassStyle(blur = 0f, radius = 0.28f, borderOpacity = 0f, shadow = 0f, tint = 0.52f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.46f, margin = 0.04f, spacing = 0.44f, activeTabStyle = 0.22f)),
+    NavPreset("Ceramic", "Solid", 0f, GlassStyle(blur = 0f, radius = 0.82f, borderOpacity = 0.30f, shadow = 0.24f, tint = 0.28f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.58f, margin = 0.10f, spacing = 0.52f, activeTabStyle = 0.54f)),
+    NavPreset("Neon Outline", "Ambient", 0f, GlassStyle(blur = 0f, radius = 1f, borderOpacity = 1f, shadow = 0.70f, tint = -0.34f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.54f, margin = 0.10f, spacing = 0.56f, activeTabStyle = 1f)),
+    NavPreset("Neo-Brutalist", "Ambient", 0f, GlassStyle(blur = 0f, radius = 0.18f, borderOpacity = 1f, shadow = 0.90f, tint = -0.04f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.42f, margin = 0.06f, spacing = 0.44f, activeTabStyle = 1f)),
+    NavPreset("Minimal Dock", "Layout", 0f, GlassStyle(blur = 0f, radius = 1f, borderOpacity = 0f, shadow = 0f, tint = 0f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.20f, margin = 0.30f, spacing = 0.22f, activeTabStyle = 0.26f)),
+    NavPreset("Split Action", "Layout", 0f, GlassStyle(blur = 0f, radius = 0.82f, borderOpacity = 0f, shadow = 0.18f, tint = 0f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.40f, margin = 0.14f, spacing = 0.86f, activeTabStyle = 0.72f)),
+    NavPreset("Full-Width Dock", "Layout", 0f, GlassStyle(blur = 0f, radius = 0.30f, borderOpacity = 0.18f, shadow = 0.12f, tint = 0f, grain = 0f, refraction = 0f, specular = 0f, thickness = 0f, chromatic = 0f, compact = 0.34f, margin = 0f, spacing = 0.60f, activeTabStyle = 0.68f))
 )
 
 /** True when the selected navigation preset uses the compact icon-only dock. */
