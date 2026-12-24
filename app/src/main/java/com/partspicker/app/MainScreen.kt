@@ -84,11 +84,13 @@ private data class ListRow(
  * not plain string order). The home screen then groups this single sorted list into
  * "13A" / "13B" / "13C"-style sections for display.
  */
-private fun buildRows(parts: List<Part>, locations: List<LocationItem>, query: String): Pair<List<ListRow>, Boolean> {
+private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedParts: List<SavedPart>, query: String, ascending: Boolean): Pair<List<ListRow>, Boolean> {
     val q = query.trim().lowercase()
-    val matchingParts = parts.filter {
-        q.isEmpty() || it.partNumber.lowercase().contains(q) || it.location.lowercase().contains(q)
+    val matchingParts = parts.filter { part ->
+        q.isEmpty() || part.partNumber.lowercase().contains(q) || part.location.lowercase().contains(q) ||
+            savedParts.firstOrNull { it.partNumber.equals(part.partNumber, true) }?.name?.lowercase()?.contains(q) == true
     }
+    val rowComparator = compareBy(PartsLogic.naturalOrder) { it.location }.let { if (ascending) it else it.reversed() }
 
     val usedLower = parts.map { it.location.lowercase() }.toHashSet()
     val emptyRows = locations
@@ -98,7 +100,7 @@ private fun buildRows(parts: List<Part>, locations: List<LocationItem>, query: S
 
     if (q.isNotEmpty()) {
         val partRows = matchingParts.map { ListRow(it.id, it.partNumber, it.variant, it.location, 0, false) }
-        val all = (partRows + emptyRows).sortedWith(compareBy(PartsLogic.naturalOrder) { it.location })
+        val all = (partRows + emptyRows).sortedWith(rowComparator)
         return all to false
     }
 
@@ -131,7 +133,8 @@ fun MainScreen(
     val c = LocalAppColors.current
     val context = LocalContext.current
     rememberPartCatalogLoaded()
-    val (rows, grouped) = remember(vm.parts, vm.locations, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.searchQuery) }
+    var sortAscending by remember { mutableStateOf(true) }
+    val (rows, grouped) = remember(vm.parts, vm.locations, vm.savedParts, vm.searchQuery, sortAscending) { buildRows(vm.parts, vm.locations, vm.savedParts, vm.searchQuery, sortAscending) }
     val sections = remember(rows) { rows.groupBy { PartsLogic.sectionKeyOf(it.location) } }
     val dupCount = remember(vm.parts, vm.ignoredDups) {
         PartsLogic.findDuplicates(vm.parts, vm.ignoredDups).size
@@ -232,6 +235,8 @@ fun MainScreen(
                         .background(c.bg)
                         .padding(start = 16.dp, end = 16.dp, top = if (searching) 16.dp else 12.dp, bottom = 12.dp)
                 ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
                     PillField(
                         value = vm.searchQuery,
                         onValueChange = { vm.searchQuery = it },
@@ -255,6 +260,17 @@ fun MainScreen(
                             }
                         } else null
                     )
+                    }
+                    PillButton(
+                        if (sortAscending) "A–Z" else "Z–A",
+                        onClick = { sortAscending = !sortAscending },
+                        container = c.surface,
+                        content = c.text,
+                        height = 48.dp,
+                        fontSize = 12.sp,
+                        horizontalPadding = 12.dp
+                    )
+                    }
                 }
             }
 
