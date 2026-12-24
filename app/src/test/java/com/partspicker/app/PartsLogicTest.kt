@@ -38,6 +38,27 @@ class PartsLogicTest {
     }
 
     @Test
+    fun singleValidSuffixLocationGetsItsOwnGroup() {
+        val location = LocationItem("single", "13E010108E1", "range")
+
+        val groups = PartsLogic.autoGroupLocations(listOf(location))
+
+        assertEquals("13E010108 (E1)", groups.single().first)
+        assertEquals(listOf(location), groups.single().second)
+    }
+
+    @Test
+    fun numberedSuffixLocationsAreSortedNaturally() {
+        val locations = listOf("13E010206E2", "13E010206E1")
+            .mapIndexed { index, value -> LocationItem(index.toString(), value, "range") }
+
+        val groups = PartsLogic.autoGroupLocations(locations)
+
+        assertEquals("13E010206 (E1-E2)", groups.single().first)
+        assertEquals(listOf("13E010206E1", "13E010206E2"), groups.single().second.map { it.value })
+    }
+
+    @Test
     fun duplicateDetectionHonorsIgnoredPartNumbers() {
         val parts = listOf(
             Part("1", "PN-1", "13A01"),
