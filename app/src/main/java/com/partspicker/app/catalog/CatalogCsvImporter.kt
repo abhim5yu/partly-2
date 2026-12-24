@@ -20,6 +20,7 @@ data class CatalogCsvRow(
     val trim: String?,
     val priceMinor: Long?,
     val currency: String,
+    val sourceUrl: String?,
     val raw: String
 )
 
@@ -53,7 +54,9 @@ object CatalogCsvParser {
         "manufacturername" to "brand",
         "manufacturer_code" to "manufacturer_code",
         "yearfrom" to "year_from",
-        "yearto" to "year_to"
+        "yearto" to "year_to",
+        "sourceurl" to "source_url",
+        "source_url" to "source_url"
     )
 
     fun parse(csv: String): CatalogCsvParseResult {
@@ -131,6 +134,7 @@ object CatalogCsvParser {
                 trim = value(record.cells, "trim"),
                 priceMinor = priceMinor,
                 currency = (value(record.cells, "currency") ?: "INR").uppercase(),
+                sourceUrl = value(record.cells, "source_url"),
                 raw = raw
             )
         }
@@ -264,7 +268,7 @@ class CatalogCsvImporter(private val database: PartsCatalogDatabase) {
                                 chassis = row.chassis,
                                 trim = row.trim,
                                 fitmentStatus = "UNVERIFIED",
-                                source = sourceName
+                                source = row.sourceUrl ?: sourceName
                             )
                         )
                     )
@@ -278,7 +282,7 @@ class CatalogCsvImporter(private val database: PartsCatalogDatabase) {
                                 amountMinor = amount,
                                 currency = row.currency,
                                 priceType = "IMPORTED",
-                                source = sourceName,
+                                source = row.sourceUrl ?: sourceName,
                                 observedAt = now
                             )
                         )
