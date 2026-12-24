@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -28,18 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
     val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
-    val matches = vm.savedParts
-        .filter {
-            query.isBlank() ||
-                it.partNumber.contains(query, true) ||
-                it.name.contains(query, true) ||
-                vm.parts.any { part ->
-                    part.partNumber.equals(it.partNumber, true) &&
-                        part.location.contains(query, true)
-                }
-        }
-        .sortedByDescending { it.activityAt }
+    val matches = vm.savedParts.sortedByDescending { it.activityAt }
 
     Column(
         Modifier
@@ -48,7 +36,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             .statusBarsPadding()
             .imePadding()
     ) {
-        // Header, search and new-entry form remain stationary.
+        // Header and new-entry form remain stationary.
         Row(
             Modifier
                 .fillMaxWidth()
@@ -86,28 +74,6 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 fontWeight = FontWeight.SemiBold
             )
         }
-
-        PillField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = "Search database",
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .fillMaxWidth()
-                .lift(PillShape, 3.dp),
-            height = 58.dp,
-            fontSize = 16.sp,
-            background = c.surface,
-            forceUppercase = false,
-            leading = {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = c.muted,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-        )
 
         Column(
             Modifier
