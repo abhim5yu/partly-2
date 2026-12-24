@@ -116,7 +116,7 @@ private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedPar
         }
     }
     val partRows = firsts.values.map { ListRow(it.id, it.partNumber, it.variant, it.location, counts[it.location.lowercase()] ?: 0, false) }
-    val all = (partRows + emptyRows).sortedWith(compareBy(PartsLogic.naturalOrder) { it.location })
+    val all = (partRows + emptyRows).sortedWith(rowComparator)
     return all to true
 }
 
@@ -240,7 +240,7 @@ fun MainScreen(
                     PillField(
                         value = vm.searchQuery,
                         onValueChange = { vm.searchQuery = it },
-                        placeholder = "Search part number or location",
+                        placeholder = "Search part number, name or location",
                         modifier = Modifier.fillMaxWidth().lift(PillShape, 3.dp),
                         height = 58.dp,
                         fontSize = 17.sp,
@@ -262,7 +262,7 @@ fun MainScreen(
                     )
                     }
                     PillButton(
-                        if (sortAscending) "A–Z" else "Z–A",
+                        if (sortAscending) "Ascending" else "Descending",
                         onClick = { sortAscending = !sortAscending },
                         container = c.surface,
                         content = c.text,
