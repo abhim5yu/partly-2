@@ -77,6 +77,82 @@ class PartsLogicTest {
     }
 
     @Test
+    fun locationSequenceHandlesLetterAndNumberBoundaries() {
+        assertEquals("13A010102A", PartsLogic.nextLocationAfter("13A010101Z"))
+        assertEquals("13A010101Z", PartsLogic.prevLocationBefore("13A010102A"))
+        assertEquals("13A010100", PartsLogic.prevLocationBefore("13A010101"))
+        assertEquals("13A010101", PartsLogic.nextLocationAfter("13A010100"))
+    }
+
+    @Test
+    fun locationSequenceLeavesUnsupportedValuesUnchangedWhenSteppingBack() {
+        assertEquals("SHELF-A", PartsLogic.prevLocationBefore("SHELF-A"))
+        assertEquals("", PartsLogic.nextLocationAfter(""))
+        assertEquals("", PartsLogic.prevLocationBefore(""))
+    }
+
+    @Test
+    fun rangeGenerationRejectsDescendingAndOversizedRanges() {
+        val descending = PartsLogic.computeRangeCodes("13A0103", "13A0101", "", "")
+        val oversized = PartsLogic.computeRangeCodes("13A0000", "13A2001", "", "")
+
+        assertEquals(null, descending.codes)
+        assertTrue(descending.error.orEmpty().contains("higher"))
+        assertEquals(null, oversized.codes)
+        assertTrue(oversized.error.orEmpty().contains("max"))
+    }
+
+    @Test
+    fun numberedSuffixRangeGeneratesEverySuffixForEveryBase() {
+        val result = PartsLogic.computeRangeCodes("13E010206", "13E010207", "E1", "E3")
+
+        assertEquals(
+            listOf(
+                "13E010206E1", "13E010206E2", "13E010206E3",
+                "13E010207E1", "13E010207E2", "13E010207E3"
+            ),
+            result.codes
+        )
+        assertEquals(null, result.error)
+    }
+
+    @Test
+    fun locationGroupingBreaksAtMissingBaseNumbers() {
+        val locations = listOf("13E010206E1", "13E010208E1")
+            .mapIndexed { index, value -> LocationItem(index.toString(), value, "range") }
+
+        val groups = PartsLogic.autoGroupLocations(locations)
+
+        assertEquals(2, groups.size)
+        assertEquals("13E010206 (E1)", groups[0].first)
+        assertEquals("13E010208 (E1)", groups[1].first)
+    }
+
+    @Test
+    fun duplicateDetectionIsCaseInsensitiveAndLocationAware() {
+        val parts = listOf(
+            Part("1", "PN-1", "13A01"),
+            Part("2", "pn-1", "13B01"),
+            Part("3", "PN-1", "13a01")
+        )
+
+        val duplicates = PartsLogic.findDuplicates(parts, emptyList())
+
+        assertEquals(1, duplicates.size)
+        assertEquals(listOf("13A01", "13B01"), duplicates.single().locations)
+    }
+
+    @Test
+    fun bulkModelParserSkipsMalformedLinesWithoutDroppingValidRows() {
+        val result = PartsLogic.parseBulkModelLines(
+            "PN100 Model One\ninvalid\nPN200, Model Two"
+        )
+
+        assertEquals(listOf("PN100" to "Model One", "PN200" to "Model Two"), result.rows)
+        assertEquals(1, result.skipped)
+    }
+
+    @Test
     fun duplicateDetectionHonorsIgnoredPartNumbers() {
         val parts = listOf(
             Part("1", "PN-1", "13A01"),
