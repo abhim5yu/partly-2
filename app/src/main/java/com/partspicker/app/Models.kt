@@ -1,5 +1,7 @@
 package com.partspicker.app
 
+import androidx.compose.runtime.Immutable
+
 data class Part(val id: String, val partNumber: String, val location: String, val variant: String = "")
 
 /** A canonical part-number record shared by Database and every location entry. */
@@ -15,6 +17,7 @@ data class SavedPart(
     val activityAt: Long get() = maxOf(addedAt, editedAt, lastUsedAt)
 }
 
+@Immutable
 data class LocationItem(val id: String, val value: String, val group: String, val singlePartOnly: Boolean = false)
 
 data class ModelCode(val id: String, val code: String, val model: String)
