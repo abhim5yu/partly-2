@@ -20,6 +20,22 @@ interface CatalogDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPart(part: CatalogPartEntity)
 
+    @Query("""
+        UPDATE parts SET
+            name = CASE WHEN name IS NULL OR name = '' THEN :name ELSE name END,
+            brand = CASE WHEN brand IS NULL OR brand = '' THEN :brand ELSE brand END,
+            manufacturerCode = CASE WHEN manufacturerCode IS NULL OR manufacturerCode = '' THEN :manufacturerCode ELSE manufacturerCode END,
+            updatedAt = :updatedAt
+        WHERE id = :partId
+    """)
+    suspend fun fillMissingPartDetails(
+        partId: String,
+        name: String?,
+        brand: String?,
+        manufacturerCode: String?,
+        updatedAt: Long
+    )
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAliases(aliases: List<PartAliasEntity>)
 
@@ -43,6 +59,20 @@ interface CatalogDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertImportBatch(batch: ImportBatchEntity)
+
+    @Query("""
+        UPDATE import_batches SET status = :status, totalRows = :totalRows,
+            importedRows = :importedRows, skippedRows = :skippedRows, completedAt = :completedAt
+        WHERE id = :batchId
+    """)
+    suspend fun finishImportBatch(
+        batchId: String,
+        status: String,
+        totalRows: Int,
+        importedRows: Int,
+        skippedRows: Int,
+        completedAt: Long
+    )
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertImportIssues(issues: List<ImportRowIssueEntity>)
