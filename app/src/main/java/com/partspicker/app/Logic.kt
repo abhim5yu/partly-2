@@ -170,6 +170,7 @@ object PartsLogic {
                         allSuffixes.size == 1 -> allSuffixes.first()
                         suffixesAreConsecutive(allSuffixes) -> "${allSuffixes.first()}-${allSuffixes.last()}"
                         else -> allSuffixes.joinToString(", ")
+                    }
                     val baseRange = if (firstBase.first == lastBase.first) firstCode
                         else "$firstCode – $lastCode"
                     output += "$baseRange ($suffixRange)" to members.map { it.item }
