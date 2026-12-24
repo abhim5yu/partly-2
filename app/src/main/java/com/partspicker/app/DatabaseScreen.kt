@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material3.*
@@ -214,7 +215,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         DropdownMenuItem(text = { Text("Reset filters", color = c.accent, fontWeight = FontWeight.Bold) },
                             onClick = {
                                 emptyLocationsOnly = false; multiplePartsLocationsOnly = false; hasNameOnly = false
-                                selectedStartMillis = null; selectedEndMillis = null; filterMenuExpanded = false
+                                selectedStartMillis = null; selectedEndMillis = null; dateRangeState.setSelection(null, null); filterMenuExpanded = false
                             })
                     }
                 }
@@ -222,17 +223,20 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (emptyLocationsOnly) InputChip(true, { emptyLocationsOnly = false },
-                    label = { Text("Empty locations", fontSize = 11.sp) })
+                    label = { Text("Empty locations", fontSize = 11.sp) },
+                    trailingIcon = { Icon(Icons.Filled.Close, null, modifier = Modifier.size(14.dp)) })
                 if (multiplePartsLocationsOnly) InputChip(true, { multiplePartsLocationsOnly = false },
-                    label = { Text("Multiple parts / location", fontSize = 11.sp) })
+                    label = { Text("Multiple parts / location", fontSize = 11.sp) },
+                    trailingIcon = { Icon(Icons.Filled.Close, null, modifier = Modifier.size(14.dp)) })
                 if (hasNameOnly) InputChip(true, { hasNameOnly = false },
-                    label = { Text("Has part name", fontSize = 11.sp) })
+                    label = { Text("Has part name", fontSize = 11.sp) },
+                    trailingIcon = { Icon(Icons.Filled.Close, null, modifier = Modifier.size(14.dp)) })
                 if (selectedStartMillis != null || selectedEndMillis != null) {
                     val dateLabel = listOf(formatDate(selectedStartMillis), formatDate(selectedEndMillis))
                         .filter { it.isNotBlank() }.joinToString(" – ")
-                    InputChip(true, { selectedStartMillis = null; selectedEndMillis = null },
+                    InputChip(true, { selectedStartMillis = null; selectedEndMillis = null; dateRangeState.setSelection(null, null) },
                         label = { Text(dateLabel, fontSize = 11.sp) },
-                        trailingIcon = { Icon(Icons.Filled.DateRange, null, modifier = Modifier.size(14.dp)) })
+                        trailingIcon = { Icon(Icons.Filled.Close, null, modifier = Modifier.size(14.dp)) })
                 }
             }
         }
