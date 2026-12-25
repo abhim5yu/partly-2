@@ -25,7 +25,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
+fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit, onOpenKiaCatalogue: () -> Unit = {}) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -74,6 +74,17 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.8).sp
+            )
+            Text(
+                "Kia",
+                Modifier
+                    .clip(PillShape)
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onOpenKiaCatalogue)
+                    .padding(horizontal = 8.dp),
+                color = c.accent,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 "Scan",
