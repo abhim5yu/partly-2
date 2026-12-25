@@ -122,7 +122,7 @@ fun KiaCatalogueScreen(onBack: () -> Unit) {
             )
             Column(Modifier.weight(1f)) {
                 Text("Kia catalogue", color = colors.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("\${parts.size} imported records", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                Text("${parts.size} imported records", color = colors.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -134,7 +134,7 @@ fun KiaCatalogueScreen(onBack: () -> Unit) {
                 FilterChip(
                     selected = selectedCode == model.code,
                     onClick = { selectedCode = model.code; search = ""; status = "" },
-                    label = { Text("\${model.name} · \${model.code}") }
+                    label = { Text("${model.name} · ${model.code}") }
                 )
             }
         }
@@ -152,7 +152,7 @@ fun KiaCatalogueScreen(onBack: () -> Unit) {
             colors = CardDefaults.cardColors(containerColor = colors.surface)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Import parts for \${selectedModel.name}", color = colors.text, fontWeight = FontWeight.Bold)
+                Text("Import parts for ${selectedModel.name}", color = colors.text, fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     value = variant,
                     onValueChange = { variant = it },
@@ -225,11 +225,11 @@ fun KiaCatalogueScreen(onBack: () -> Unit) {
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
             singleLine = true,
-            label = { Text("Search \${selectedModel.name} parts") }
+            label = { Text("Search ${selectedModel.name} parts") }
         )
 
         Text(
-            "\${visibleParts.size} parts for \${selectedModel.name}",
+            "${visibleParts.size} parts for ${selectedModel.name}",
             Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             color = colors.text,
             fontWeight = FontWeight.Bold
@@ -244,14 +244,14 @@ fun KiaCatalogueScreen(onBack: () -> Unit) {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = colors.surface)) {
                         Text(
-                            "No catalogue records imported for \${selectedModel.name} yet.",
+                            "No catalogue records imported for ${selectedModel.name} yet.",
                             Modifier.fillMaxWidth().padding(20.dp),
                             color = colors.muted
                         )
                     }
                 }
             }
-            items(visibleParts, key = { "\${it.modelCode}:\${it.partNumber}:\${it.variant}" }) { part ->
+            items(visibleParts, key = { "${it.modelCode}:${it.partNumber}:${it.variant}" }) { part ->
                 Card(colors = CardDefaults.cardColors(containerColor = colors.surface)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(part.partNumber, color = colors.text, fontWeight = FontWeight.Bold)
@@ -262,7 +262,7 @@ fun KiaCatalogueScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Source: \${part.source.ifBlank { "Not supplied" }} · Unverified",
+                            "Source: ${part.source.ifBlank { "Not supplied" }} · Unverified",
                             color = colors.muted,
                             style = MaterialTheme.typography.labelSmall
                         )
