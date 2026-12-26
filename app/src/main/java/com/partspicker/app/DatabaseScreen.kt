@@ -378,7 +378,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     )
                                 }
 
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         "PART NAME",
                                         color = c.muted,
@@ -399,20 +399,20 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     )
                                 }
 
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("VEHICLE MODEL", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     PillField(value = model, onValueChange = { model = it }, placeholder = "Model", modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false, readOnly = !isEditing)
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("VARIANT / TRIM", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                    PillField(value = variant, onValueChange = { variant = it }, placeholder = "Variant", modifier = Modifier.fillMaxWidth(), height = 58.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false)
+                                    PillField(value = variant, onValueChange = { variant = it }, placeholder = "Variant", modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false, readOnly = !isEditing)
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("PRICE", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     PillField(value = price, onValueChange = { price = it }, placeholder = "Price", modifier = Modifier.fillMaxWidth(), height = 58.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false)
                                 }
 
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         "LOCATION",
                                         color = c.muted,
