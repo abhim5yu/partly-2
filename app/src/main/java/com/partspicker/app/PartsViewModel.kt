@@ -126,20 +126,19 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun checkForUpdateNow(currentVersion: String, onResult: (String) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val message = try {
-                val (tag, htmlUrl) = updateRepository.fetchLatestRelease()
-                val pr = try { updateRepository.fetchLatestOpenPullRequest() } catch (_: Exception) { null }
-                if (isNewerVersion(tag, currentVersion)) {
-                    withContext(Dispatchers.Main) { updateInfo = UpdateInfo(tag, htmlUrl) }
-                    "Release update available — v$tag" + (pr?.let { " · PR also available: ${it.first}" } ?: "")
-                } else if (pr != null) {
-                    withContext(Dispatchers.Main) { updateInfo = UpdateInfo(pr.first, pr.second, "Pull request preview") }
-                    "Release is current (v$currentVersion). PR preview available: ${pr.first}"
-                } else {
-                    "You're up to date (v$currentVersion)"
+            val release = try { updateRepository.fetchLatestRelease() } catch (_: Exception) { null }
+            val pr = try { updateRepository.fetchLatestOpenPullRequest() } catch (_: Exception) { null }
+            val message = when {
+                release != null && isNewerVersion(release.first, currentVersion) -> {
+                    withContext(Dispatchers.Main) { updateInfo = UpdateInfo(release.first, release.second) }
+                    "Release update available — v${release.first}" + (pr?.let { " · PR also available: ${it.first}" } ?: "")
                 }
-            } catch (_: Exception) {
-                "Couldn't check for updates"
+                pr != null -> {
+                    withContext(Dispatchers.Main) { updateInfo = UpdateInfo(pr.first, pr.second, "Pull request preview") }
+                    (if (release == null) "No published release found." else "Release is current (v$currentVersion).") + " PR preview available: ${pr.first}"
+                }
+                release != null -> "You're up to date (v$currentVersion)"
+                else -> "Couldn't check GitHub updates"
             }
             withContext(Dispatchers.Main) { onResult(message) }
         }
