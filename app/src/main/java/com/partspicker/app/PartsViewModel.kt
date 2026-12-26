@@ -253,7 +253,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         return first.takeIf { isPlausiblePartNumber(it) }.orEmpty()
     }
 
-    fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String, price: String = ""): Boolean {
+    fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String, price: String = "", model: String = "", variant: String = ""): Boolean {
         val oldKey = partKey(oldPartNumber)
         val pn = newPartNumber.trim()
         if (pn.isEmpty()) return false
@@ -269,11 +269,69 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (restrictedConflict) return false
         val now = System.currentTimeMillis()
         if (savedParts.none { partKey(it.partNumber) == oldKey }) return false
-        savedParts = savedParts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn, name = name.trim(), price = price.trim(), editedAt = now) else it }
+        savedParts = savedParts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn, name = name.trim(), price = price.trim(), model = model.trim(), variant = variant.trim(), editedAt = now) else it }
         parts = parts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn) else it }
         storage.saveSavedParts(savedParts)
         storage.saveParts(parts)
         return true
+    }
+
+    fun buildAiLookupPrompt(location: String, batchSize: Int = 50): String {
+        val loc = location.trim()
+        if (loc.isBlank()) return ""
+        val numbers = parts.filter { locationKey(it.location) == locationKey(loc) }
+            .map { it.partNumber.trim() }.distinctBy { partKey(it) }.shuffled().take(batchSize.coerceIn(1, 100))
+        if (numbers.isEmpty()) return ""
+        return """Identify these automotive spare-part numbers. Research carefully; do not guess.
+For each number return its exact original partnumber, part name, vehicle model, variant/trim, and estimated price in INR.
+Use reliable catalogue or seller sources where possible. If uncertain, leave that field empty. Never invent fitment or price.
+Return ONLY valid JSON:
+[{"partnumber":"...","name":"...","model":"...","variant":"...","price":"..."}]
+Do not include location. Do not change or omit part numbers.
+
+PART NUMBERS:
+${org.json.JSONArray(numbers).toString(2)}"""
+    }
+
+    fun importAiLookupResults(raw: String): String {
+        val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val start = cleaned.indexOf('[')
+        val end = cleaned.lastIndexOf(']')
+        if (start < 0 || end < start) return "No JSON array found."
+        val rows = try { org.json.JSONArray(cleaned.substring(start, end + 1)) }
+            catch (_: Exception) { return "Invalid JSON. Paste the AI JSON array." }
+        var updated = 0
+        var skipped = 0
+        val now = System.currentTimeMillis()
+        val records = savedParts.associateBy { partKey(it.partNumber) }.toMutableMap()
+        for (i in 0 until rows.length()) {
+            val obj = rows.optJSONObject(i)
+            if (obj == null) { skipped++; continue }
+            val pn = obj.optString("partnumber", obj.optString("partNumber", "")).trim()
+            val key = partKey(pn)
+            val old = records[key]
+            if (key.isBlank() || old == null) { skipped++; continue }
+            fun field(a: String, b: String = "", c: String = ""): String {
+                for (k in listOf(a, b, c)) if (k.isNotBlank()) {
+                    val v = obj.optString(k, "").trim()
+                    if (v.isNotBlank() && !v.equals("null", true)) return v
+                }
+                return ""
+            }
+            val next = old.copy(
+                name = field("name", "partname", "partName").ifBlank { old.name },
+                model = field("model", "vehicleModel", "vehicle_model").ifBlank { old.model },
+                variant = field("variant", "trim").ifBlank { old.variant },
+                price = field("price", "estimatedPrice", "estimated_price").ifBlank { old.price },
+                editedAt = now
+            )
+            if (next != old) { records[key] = next; updated++ } else skipped++
+        }
+        if (updated > 0) {
+            savedParts = savedParts.map { records[partKey(it.partNumber)] ?: it }
+            storage.saveSavedParts(savedParts)
+        }
+        return "Updated $updated · skipped $skipped. Locations and part numbers preserved."
     }
 
     fun useDatabasePart(partNumber: String) {
