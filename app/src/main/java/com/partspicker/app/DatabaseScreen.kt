@@ -317,6 +317,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         mutableStateOf(locationValues.joinToString(" · "))
                     }
                     var editError by remember(part.partNumber) { mutableStateOf("") }
+                    var isEditing by remember(part.partNumber) { mutableStateOf(false) }
 
                     Column(
                         Modifier
@@ -324,8 +325,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                             .fillMaxWidth()
                             .clip(Radius)
                             .background(c.bg)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -354,9 +355,9 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         if (expanded) {
                             Column(
                                 Modifier.fillMaxWidth().padding(top = 2.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         "PART NUMBER",
                                         color = c.muted,
@@ -369,10 +370,11 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         onValueChange = { pn = it },
                                         placeholder = "Part number",
                                         modifier = Modifier.fillMaxWidth(),
-                                        height = 58.dp,
+                                        height = 52.dp,
                                         mono = true,
                                         fontSize = 15.sp,
-                                        background = c.surface2
+                                        background = c.surface2,
+                                        readOnly = !isEditing
                                     )
                                 }
 
@@ -389,16 +391,17 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         onValueChange = { name = it },
                                         placeholder = "Part name",
                                         modifier = Modifier.fillMaxWidth(),
-                                        height = 58.dp,
+                                        height = 52.dp,
                                         fontSize = 15.sp,
                                         background = c.surface2,
-                                        forceUppercase = false
+                                        forceUppercase = false,
+                                        readOnly = !isEditing
                                     )
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("VEHICLE MODEL", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                    PillField(value = model, onValueChange = { model = it }, placeholder = "Model", modifier = Modifier.fillMaxWidth(), height = 58.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false)
+                                    PillField(value = model, onValueChange = { model = it }, placeholder = "Model", modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false, readOnly = !isEditing)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("VARIANT / TRIM", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -426,7 +429,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         fontSize = 15.sp,
                                         background = c.surface2,
                                         fontWeight = FontWeight.Normal,
-                                        forceUppercase = false
+                                        forceUppercase = false,
+                                        readOnly = !isEditing
                                     )
                                 }
 
@@ -438,6 +442,33 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    if (!isEditing) {
+                                        PillButton(
+                                            text = "Edit",
+                                            onClick = { isEditing = true },
+                                            height = 44.dp,
+                                            fontSize = 14.sp,
+                                            horizontalPadding = 22.dp
+                                        )
+                                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PillButton(
+                                        text = "Cancel",
+                                        onClick = {
+                                            pn = part.partNumber
+                                            name = part.name
+                                            price = part.price
+                                            model = part.model
+                                            variant = part.variant
+                                            location = locationValues.joinToString(" · ")
+                                            editError = ""
+                                            isEditing = false
+                                        },
+                                        height = 44.dp,
+                                        fontSize = 14.sp,
+                                        horizontalPadding = 14.dp,
+                                        container = c.surface2,
+                                        content = c.text
+                                    )
                                     PillButton(
                                         text = "Save",
                                         onClick = {
@@ -465,6 +496,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                                 if (editError.isNotBlank()) return@PillButton
                                                 editError = ""
                                                 Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                                                isEditing = false
                                                 expanded = false
                                             }
                                         },
@@ -472,6 +504,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         fontSize = 14.sp,
                                         horizontalPadding = 22.dp
                                     )
+                                    }
                                     Text(
                                         "Delete if unused",
                                         Modifier
