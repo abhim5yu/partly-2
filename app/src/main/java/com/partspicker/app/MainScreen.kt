@@ -406,16 +406,16 @@ private fun UpdateBanner(info: UpdateInfo, onUpdate: () -> Unit, onDismiss: () -
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Update available — v${info.version}",
+                    if (info.sourceLabel == "Release") "Update available — v${info.version}" else "GitHub ${info.sourceLabel}: ${info.version}",
                     color = c.onAccent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    "A newer build is ready on GitHub",
+                    if (info.sourceLabel == "Release") "A newer build is ready on GitHub" else "Preview only — open the PR page; ZIP source archives are not installable APKs",
                     color = c.onAccent.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium
                 )
             }
             PillButton(
-                "Update",
+                if (info.sourceLabel == "Release") "Update" else "Open PR",
                 onClick = onUpdate,
                 container = c.ink, content = c.onInk,
                 height = 38.dp, fontSize = 13.sp, horizontalPadding = 16.dp
