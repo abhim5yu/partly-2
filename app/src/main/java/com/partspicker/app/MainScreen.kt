@@ -4,9 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ExperimentalLayoutApi
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -35,14 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.input.pointer.awaitPointerEvent
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -134,7 +123,7 @@ private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedPar
     return all to true
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MainScreen(
     vm: PartsViewModel,
@@ -172,13 +161,6 @@ fun MainScreen(
         PartsLogic.findDuplicates(vm.parts, vm.ignoredDups).size
     }
     val partFocus = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val imeVisible = WindowInsets.isImeVisible
-    BackHandler(enabled = imeVisible) {
-        keyboardController?.hide()
-        focusManager.clearFocus()
-    }
     // One shared horizontal offset keeps every table row aligned with its header.
     val tableScrollState = rememberScrollState()
     LaunchedEffect(vm.focusPartTick) {
@@ -206,27 +188,6 @@ fun MainScreen(
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
         Box(
             Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)
-                .pointerInput(imeVisible) {
-                    if (imeVisible) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            var drag = 0f
-                            var dismissed = false
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Final)
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                                if (change != null && !dismissed) {
-                                    drag += change.positionChangeIgnoreConsumed().y
-                                    if (drag > 72f) {
-                                        keyboardController?.hide()
-                                        focusManager.clearFocus()
-                                        dismissed = true
-                                    }
-                                }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    }
-                }
         ) {
         LazyColumn(
             state = listState,
