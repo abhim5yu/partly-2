@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Reads the latest public GitHub release. */
+/** Reads public release and open-PR metadata. ZIP source archives are not installable APKs. */
 class UpdateRepository {
     fun fetchLatestRelease(): Pair<String, String> {
         val url = URL("https://api.github.com/repos/abhim5yu/partly-2/releases/latest")
@@ -26,6 +26,21 @@ class UpdateRepository {
             connection.disconnect()
         }
     }
+    fun fetchLatestOpenPullRequest(): Pair<String, String>? {
+        val url = URL("https://api.github.com/repos/abhim5yu/partly-2/pulls?state=open&sort=updated&direction=desc&per_page=1")
+        val connection = url.openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.connectTimeout = 8000
+            connection.readTimeout = 8000
+            val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            if (array.length() == 0) return null
+            val pr = array.getJSONObject(0)
+            return pr.optString("title", "Open pull request") to pr.optString("html_url", "https://github.com/abhim5yu/partly-2/pulls")
+        } finally { connection.disconnect() }
+    }
+
 }
 
 /**
