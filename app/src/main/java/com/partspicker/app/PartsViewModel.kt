@@ -276,18 +276,22 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    fun buildAiLookupPrompt(location: String, batchSize: Int = 50): String {
-        val loc = location.trim()
-        if (loc.isBlank()) return ""
-        val numbers = parts.filter { locationKey(it.location) == locationKey(loc) }
-            .map { it.partNumber.trim() }.distinctBy { partKey(it) }.shuffled().take(batchSize.coerceIn(1, 100))
+    fun buildAiLookupPrompt(batchSize: Int = 50): String {
+        val numbers = savedParts.asSequence()
+            .filter { it.name.isBlank() }
+            .map { it.partNumber.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { partKey(it) }
+            .toList()
+            .shuffled()
+            .take(batchSize.coerceIn(1, 100))
         if (numbers.isEmpty()) return ""
         return """Identify these automotive spare-part numbers. Research carefully; do not guess.
 For each number return its exact original partnumber, part name, vehicle model, variant/trim, and estimated price in INR.
 Use reliable catalogue or seller sources where possible. If uncertain, leave that field empty. Never invent fitment or price.
 Return ONLY valid JSON:
 [{"partnumber":"...","name":"...","model":"...","variant":"...","price":"..."}]
-Do not include location. Do not change or omit part numbers.
+Do not change, omit, or invent part numbers.
 
 PART NUMBERS:
 ${org.json.JSONArray(numbers).toString(2)}"""
