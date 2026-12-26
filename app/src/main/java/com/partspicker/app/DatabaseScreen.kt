@@ -208,26 +208,54 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "ai-part-lookup") {
-                    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Radius).background(c.surface2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Text("AI PART LOOKUP", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Enter an existing Home location to collect its part numbers.", color = c.muted, fontSize = 12.sp)
-                        OutlinedTextField(value = aiLocation, onValueChange = { aiLocation = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Home location") })
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PillButton(text = "Generate prompt", onClick = {
-                                aiPrompt = vm.buildAiLookupPrompt(aiLocation)
-                                aiStatus = if (aiPrompt.isBlank()) "No part numbers found at this location." else "Prompt ready."
-                            }, height = 44.dp, horizontalPadding = 14.dp)
-                            if (aiPrompt.isNotBlank()) PillButton(text = "Copy prompt", onClick = {
-                                clipboard.setText(AnnotatedString(aiPrompt)); aiStatus = "Prompt copied."
-                            }, height = 44.dp, horizontalPadding = 14.dp)
+                    var aiExpanded by remember { mutableStateOf(false) }
+                    Column(
+                        Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                            .clip(Radius).background(c.surface2).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .clickable { aiExpanded = !aiExpanded }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("AI PART LOOKUP", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Find and name parts with missing details", color = c.muted, fontSize = 11.sp)
+                            }
+                            Icon(
+                                imageVector = if (aiExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (aiExpanded) "Collapse AI lookup" else "Expand AI lookup",
+                                tint = c.muted,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
-                        if (aiPrompt.isNotBlank()) OutlinedTextField(value = aiPrompt, onValueChange = {}, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, readOnly = true, label = { Text("AI prompt · up to 50 random part numbers") })
-                        OutlinedTextField(value = aiResult, onValueChange = { aiResult = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6, label = { Text("Paste AI JSON response") })
-                        PillButton(text = "Import results", onClick = {
-                            aiStatus = vm.importAiLookupResults(aiResult)
-                            Toast.makeText(context, aiStatus, Toast.LENGTH_LONG).show()
-                        }, height = 44.dp, horizontalPadding = 18.dp)
-                        if (aiStatus.isNotBlank()) Text(aiStatus, color = c.muted, fontSize = 12.sp)
+                        if (aiExpanded) {
+                            Text("Randomly selects up to 50 parts with no saved name.", color = c.muted, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PillButton(text = "Generate prompt", onClick = {
+                                    aiPrompt = vm.buildAiLookupPrompt()
+                                    aiStatus = if (aiPrompt.isBlank()) "No unnamed parts found." else "Prompt ready. Copy it into your AI app."
+                                }, height = 40.dp, horizontalPadding = 12.dp)
+                                if (aiPrompt.isNotBlank()) PillButton(text = "Copy prompt", onClick = {
+                                    clipboard.setText(AnnotatedString(aiPrompt))
+                                    aiStatus = "Prompt copied."
+                                }, height = 40.dp, horizontalPadding = 12.dp)
+                            }
+                            if (aiPrompt.isNotBlank()) {
+                                Text("Prompt ready · up to 50 part numbers", color = c.muted, fontSize = 11.sp)
+                            }
+                            OutlinedTextField(
+                                value = aiResult, onValueChange = { aiResult = it },
+                                modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3,
+                                label = { Text("Paste AI JSON response") }
+                            )
+                            PillButton(text = "Import results", onClick = {
+                                aiStatus = vm.importAiLookupResults(aiResult)
+                                Toast.makeText(context, aiStatus, Toast.LENGTH_LONG).show()
+                            }, height = 40.dp, horizontalPadding = 16.dp)
+                            if (aiStatus.isNotBlank()) Text(aiStatus, color = c.muted, fontSize = 11.sp)
+                        }
                     }
                 }
 
