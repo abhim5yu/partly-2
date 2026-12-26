@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,7 +133,34 @@ fun MainScreen(
     val c = LocalAppColors.current
     val context = LocalContext.current
     rememberPartCatalogLoaded()
-    val (rows, grouped) = remember(vm.parts, vm.locations, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.searchQuery) }
+    var sortMode by remember { mutableStateOf("Location") }
+    var ascending by remember { mutableStateOf(true) }
+    var presence by remember { mutableStateOf("All") }
+    var filterMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+    val (baseRows, grouped) = remember(vm.parts, vm.locations, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.searchQuery) }
+    val rows = remember(baseRows, vm.savedParts, sortMode, ascending, presence) {
+        val filtered = baseRows.filter { row ->
+            val saved = vm.savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
+            when (presence) {
+                "Has location" -> row.location.isNotBlank()
+                "No location" -> row.location.isBlank()
+                "Has name" -> !saved?.name.isNullOrBlank()
+                "No name" -> saved?.name.isNullOrBlank()
+                else -> true
+            }
+        }
+        val comparator = Comparator<ListRow> { a, b ->
+            val result = when (sortMode) {
+                "Name" -> (vm.savedParts.firstOrNull { it.partNumber.equals(a.partNumber, true) }?.name.orEmpty()).compareTo(vm.savedParts.firstOrNull { it.partNumber.equals(b.partNumber, true) }?.name.orEmpty(), true)
+                "Import time" -> (vm.savedParts.firstOrNull { it.partNumber.equals(a.partNumber, true) }?.addedAt ?: 0L).compareTo(vm.savedParts.firstOrNull { it.partNumber.equals(b.partNumber, true) }?.addedAt ?: 0L)
+                "Part number" -> PartsLogic.naturalOrder.compare(a.partNumber, b.partNumber)
+                else -> PartsLogic.naturalOrder.compare(a.location, b.location)
+            }
+            if (ascending) result else -result
+        }
+        filtered.sortedWith(comparator)
+    }
     val sections = remember(rows) { rows.groupBy { PartsLogic.sectionKeyOf(it.location) } }
     val dupCount = remember(vm.parts, vm.ignoredDups) {
         PartsLogic.findDuplicates(vm.parts, vm.ignoredDups).size
@@ -278,6 +307,27 @@ fun MainScreen(
                 )
             }
 
+            item(key = "filters") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box {
+                        Text("Filter · $presence", Modifier.clip(PillShape).background(c.surface2).clickable { filterMenu = true }.padding(horizontal = 12.dp, vertical = 9.dp), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                            listOf("All", "Has location", "No location", "Has name", "No name").forEach { option ->
+                                DropdownMenuItem(text = { Text(option) }, onClick = { presence = option; filterMenu = false })
+                            }
+                        }
+                    }
+                    Box {
+                        Text("Sort · $sortMode", Modifier.clip(PillShape).background(c.surface2).clickable { sortMenu = true }.padding(horizontal = 12.dp, vertical = 9.dp), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            listOf("Location", "Name", "Import time", "Part number").forEach { option ->
+                                DropdownMenuItem(text = { Text(option) }, onClick = { sortMode = option; sortMenu = false })
+                            }
+                        }
+                    }
+                    Text(if (ascending) "↑ ASC" else "↓ DESC", Modifier.clip(PillShape).background(c.surface2).clickable { ascending = !ascending }.padding(horizontal = 10.dp, vertical = 9.dp), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             item(key = "thead") { TableHeader(tableScrollState) }
 
             if (sections.isEmpty()) {
@@ -737,11 +787,12 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private const val TABLE_MIN_WIDTH = 600
-private const val W_PART = 1.55f
-private const val W_LOC = 0.85f
-private const val W_NAME = 1.15f
-private const val W_MODEL = 0.65f
+private const val TABLE_MIN_WIDTH = 700
+private const val W_PART = 1.4f
+private const val W_LOC = 0.8f
+private const val W_NAME = 1.0f
+private const val W_MODEL = 0.55f
+private const val W_PRICE = 0.7f
 
 @Composable
 private fun TableHeader(scrollState: ScrollState) {
@@ -758,6 +809,7 @@ private fun TableHeader(scrollState: ScrollState) {
                 SectionLabel("Location", Modifier.weight(W_LOC))
                 SectionLabel("Part name", Modifier.weight(W_NAME))
                 SectionLabel("Model", Modifier.weight(W_MODEL))
+                SectionLabel("Price", Modifier.weight(W_PRICE))
             }
             HorizontalDivider(color = c.line)
         }
@@ -867,6 +919,8 @@ private fun PartRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                val price = if (row.isEmpty) "" else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.price.orEmpty()
+                Text(price.ifBlank { "—" }, Modifier.weight(W_PRICE), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             if (showDivider) HorizontalDivider(color = c.line)
         }
