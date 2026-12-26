@@ -32,7 +32,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
@@ -204,11 +207,23 @@ fun MainScreen(
             Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)
                 .pointerInput(imeVisible) {
                     if (imeVisible) {
-                        var drag = 0f
-                        detectVerticalDragGestures(
-                            onDragEnd = { if (drag > 48f) { keyboardController?.hide(); focusManager.clearFocus() }; drag = 0f },
-                            onVerticalDrag = { _, amount -> drag += amount }
-                        )
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var drag = 0f
+                            var dismissed = false
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Final)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change != null && !dismissed) {
+                                    drag += change.positionChangeIgnoreConsumed().y
+                                    if (drag > 72f) {
+                                        keyboardController?.hide()
+                                        focusManager.clearFocus()
+                                        dismissed = true
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
                     }
                 }
         ) {
