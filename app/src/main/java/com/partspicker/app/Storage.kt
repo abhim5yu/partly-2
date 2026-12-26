@@ -39,6 +39,8 @@ class Storage(context: Context) {
             partNumber = it.getString("partNumber"),
             name = it.optString("name", ""),
             price = it.optString("price", ""),
+            model = it.optString("model", ""),
+            variant = it.optString("variant", ""),
             rawBarcodeValue = it.optString("rawBarcodeValue", ""),
             addedAt = it.optLong("addedAt", 0L),
             editedAt = it.optLong("editedAt", 0L),
@@ -49,7 +51,7 @@ class Storage(context: Context) {
 
     fun saveSavedParts(list: List<SavedPart>) = writeArray(KEY_PART_DATABASE, list.map {
         JSONObject().put("partNumber", it.partNumber).put("name", it.name)
-            .put("price", it.price).put("rawBarcodeValue", it.rawBarcodeValue).put("addedAt", it.addedAt)
+            .put("price", it.price).put("model", it.model).put("variant", it.variant).put("rawBarcodeValue", it.rawBarcodeValue).put("addedAt", it.addedAt)
             .put("editedAt", it.editedAt).put("lastUsedAt", it.lastUsedAt)
             .put("usageCount", it.usageCount)
     })
