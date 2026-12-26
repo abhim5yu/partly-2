@@ -16,8 +16,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-main
+  cancel-in-progress: true
 
 jobs:
   build:
