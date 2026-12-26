@@ -448,18 +448,11 @@ private fun EditPartRow(vm: PartsViewModel, p: Part) {
             PillButton(
                 "Save",
                 onClick = {
-                    saveError = when {
-                        pn.isBlank() || loc.isBlank() -> "Part number and location are required."
-                        saved == null -> "Part details could not be found in the database."
-                        !vm.updateDatabasePart(p.partNumber, pn, name, price, model, variant) ->
-                            "Could not save. Check the part number for duplicates."
-                        !vm.updatePart(p.id, pn, loc, variant) ->
-                            "That location is restricted to one different part number."
-                        else -> {
-                            vm.stopEditingPart()
-                            ""
-                        }
-                    }
+                    saveError = if (pn.isBlank() || loc.isBlank()) {
+                        "Part number and location are required."
+                    } else if (!vm.updateLocationPartDetails(p.id, p.partNumber, pn, loc, name, price, model, variant)) {
+                        "Could not save. Check for duplicate part numbers or location restrictions."
+                    } else ""
                 },
                 modifier = Modifier.weight(1f)
             )
