@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-data class UpdateInfo(val version: String, val url: String)
+data class UpdateInfo(val version: String, val url: String, val sourceLabel: String = "Release")
 
 class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private val storage = Storage(app)
@@ -133,7 +133,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.Main) { updateInfo = UpdateInfo(tag, htmlUrl) }
                     "Release update available — v$tag" + (pr?.let { " · PR also available: ${it.first}" } ?: "")
                 } else if (pr != null) {
-                    "Release is current (v$currentVersion). Open PR: ${pr.first}"
+                    withContext(Dispatchers.Main) { updateInfo = UpdateInfo(pr.first, pr.second, "Pull request preview") }
+                    "Release is current (v$currentVersion). PR preview available: ${pr.first}"
                 } else {
                     "You're up to date (v$currentVersion)"
                 }
