@@ -370,7 +370,7 @@ private fun LocationSheet(vm: PartsViewModel) {
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (vm.editingPartId == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("Cancel", vm::closeLocSheet, Modifier.weight(1f), container = c.surface2, content = c.text)
             if (n > 0) {
                 PillButton(
@@ -397,9 +397,13 @@ private fun LocationSheet(vm: PartsViewModel) {
 @Composable
 private fun EditPartRow(vm: PartsViewModel, p: Part) {
     val c = LocalAppColors.current
+    val saved = vm.savedParts.firstOrNull { it.partNumber.equals(p.partNumber, true) }
     var pn by remember(p.id) { mutableStateOf(p.partNumber) }
     var loc by remember(p.id) { mutableStateOf(p.location) }
-    var variant by remember(p.id) { mutableStateOf(p.variant) }
+    var name by remember(p.id) { mutableStateOf(saved?.name.orEmpty()) }
+    var model by remember(p.id) { mutableStateOf(saved?.model.orEmpty()) }
+    var variant by remember(p.id) { mutableStateOf(saved?.variant ?: p.variant) }
+    var price by remember(p.id) { mutableStateOf(saved?.price.orEmpty()) }
     var saveError by remember(p.id) { mutableStateOf("") }
 
     Column(
@@ -408,39 +412,57 @@ private fun EditPartRow(vm: PartsViewModel, p: Part) {
             .lift(Radius, 3.dp)
             .clip(Radius)
             .background(c.surface2)
-            .padding(14.dp),
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        PillField(
-            value = pn,
-            onValueChange = { pn = it },
-            placeholder = "Part number",
-            modifier = Modifier.fillMaxWidth(),
-            mono = true
-        )
+        SectionLabel("PART NUMBER")
+        PillField(pn, { pn = it }, "Part number", Modifier.fillMaxWidth(), mono = true, height = 50.dp)
+        SectionLabel("PART NAME")
+        PillField(name, { name = it }, "Part name", Modifier.fillMaxWidth(), height = 50.dp, forceUppercase = false)
+        SectionLabel("VEHICLE MODEL")
+        PillField(model, { model = it }, "Model", Modifier.fillMaxWidth(), height = 50.dp, forceUppercase = false)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillField(
-                value = loc,
-                onValueChange = { loc = it },
-                placeholder = "Location",
-                modifier = Modifier.weight(1f)
-            )
-            PillField(
-                value = variant,
-                onValueChange = { variant = it },
-                placeholder = "Variant",
-                modifier = Modifier.weight(1f)
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionLabel("VARIANT / TRIM")
+                PillField(variant, { variant = it }, "Variant", Modifier.fillMaxWidth(), height = 50.dp, forceUppercase = false)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionLabel("PRICE")
+                PillField(price, { price = it }, "Price", Modifier.fillMaxWidth(), height = 50.dp, forceUppercase = false)
+            }
         }
+        SectionLabel("LOCATION")
+        PillField(loc, { loc = it }, "Location", Modifier.fillMaxWidth(), height = 50.dp, forceUppercase = false)
+
         if (saveError.isNotBlank()) {
             Text(saveError, color = c.error, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("Cancel", onClick = vm::stopEditingPart, modifier = Modifier.weight(1f), container = c.surface, content = c.text)
-            PillButton("Save", onClick = {
-                saveError = if (vm.updatePart(p.id, pn, loc, variant)) "" else
-                    "That location is restricted to one different part number."
-            }, modifier = Modifier.weight(1f))
+            PillButton(
+                "Cancel",
+                onClick = vm::stopEditingPart,
+                modifier = Modifier.weight(1f),
+                container = c.surface,
+                content = c.text
+            )
+            PillButton(
+                "Save",
+                onClick = {
+                    saveError = when {
+                        pn.isBlank() || loc.isBlank() -> "Part number and location are required."
+                        saved == null -> "Part details could not be found in the database."
+                        !vm.updateDatabasePart(p.partNumber, pn, name, price, model, variant) ->
+                            "Could not save. Check the part number for duplicates."
+                        !vm.updatePart(p.id, pn, loc, variant) ->
+                            "That location is restricted to one different part number."
+                        else -> {
+                            vm.stopEditingPart()
+                            ""
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
