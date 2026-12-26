@@ -87,7 +87,8 @@ fun SettingsScreen(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .imePadding(),
             contentPadding = PaddingValues(bottom = 184.dp)
         ) {
             item {
@@ -219,9 +220,8 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
             Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 var customPrompt by remember { mutableStateOf(AI_IMPORT_PROMPT) }
                 Text("AI PROMPT", color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("Edit the instructions you want to send with your image.", color = c.muted, fontSize = 12.sp, lineHeight = 17.sp)
                 val promptScroll = rememberScrollState()
-                Box(Modifier.fillMaxWidth().heightIn(min = 130.dp, max = 220.dp).clip(Radius).background(c.surface2).padding(12.dp).verticalScroll(promptScroll)) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 76.dp, max = 104.dp).clip(Radius).background(c.surface2).padding(10.dp).verticalScroll(promptScroll)) {
                     BasicTextField(value = customPrompt, onValueChange = { customPrompt = it },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, lineHeight = 19.sp),
@@ -238,14 +238,10 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                             status = "Your prompt copied. Paste it with your image into an AI tool."
                         } else status = "Enter a prompt before copying."
                     }, modifier = Modifier.weight(1f), enabled = customPrompt.isNotBlank())
-                    PillButton("Clear prompt", onClick = { customPrompt = ""; status = "" },
-                        modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
-                    PillButton("Default prompt", onClick = { customPrompt = AI_IMPORT_PROMPT; status = "Default prompt restored." },
-                        modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
                 }
                 val horizontal = rememberScrollState()
                 val vertical = rememberScrollState()
-                Box(Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 220.dp).clip(Radius).background(c.surface2).padding(12.dp).verticalScroll(vertical)) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 145.dp).clip(Radius).background(c.surface2).padding(10.dp).verticalScroll(vertical)) {
                     BasicTextField(value = importText, onValueChange = { importText = it; status = ""; showPreview = false },
                         modifier = Modifier.fillMaxWidth().horizontalScroll(horizontal),
                         textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace),
@@ -380,7 +376,8 @@ Return ONLY valid JSON, with no Markdown fences, headings, or commentary, in thi
     {
       "partNumber": "exact part number",
       "partName": "part name",
-      "location": "location code"
+      "location": "location code",
+      "price": "part amount"
     }
   ]
 }
@@ -396,10 +393,11 @@ Rules:
 8. For blank locations, carry down the full location from the entry directly above it.
 9. For entries at the top of the list that have no location written above them, use an empty string for location. Do not invent a location.
 10. Preserve the original order and include one JSON object per part.
-11. Use strings for all three fields. Use an empty string when the location or part name is unavailable.
-12. Do not add fields, notes, confidence markers, sources, or explanations. Output only the JSON object shown above."""
+11. Extract the part amount exactly as printed. Do not add a currency symbol unless it appears in the source.
+12. Use strings for all four fields. Use an empty string when a value is unavailable.
+13. Do not add fields, notes, confidence markers, sources, or explanations. Output only the JSON object shown above."""
 
-data class AiImportRow(val partNumber: String, val location: String, val partName: String)
+data class AiImportRow(val partNumber: String, val location: String, val partName: String, val price: String = "")
 
 private fun parseAiImportText(text: String): List<AiImportRow> {
     fun value(obj: org.json.JSONObject, vararg keys: String): String {
@@ -420,7 +418,7 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
         val pn = value(obj, "partnumber", "part_number", "partNumber", "partNo", "part_no", "pn")
         val loc = value(obj, "location", "locationCode", "location_code", "loc")
         if (pn.isBlank()) return emptyList()
-        return listOf(AiImportRow(pn, loc, value(obj, "partName", "part_name", "name")))
+        return listOf(AiImportRow(pn, loc, value(obj, "partName", "part_name", "name"), value(obj, "price", "partAmount", "part_amt", "amount")))
     }
 
     fromJsonArray = { array ->
@@ -431,7 +429,7 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
                 is org.json.JSONArray -> {
                     val pn = item.optString(0).trim()
                     val loc = item.optString(1).trim()
-                    if (pn.isNotBlank()) result += AiImportRow(pn, loc, item.optString(2).trim())
+                    if (pn.isNotBlank()) result += AiImportRow(pn, loc, item.optString(2).trim(), item.optString(3).trim())
                 }
                 is String -> result += parseAiImportText(item)
             }
