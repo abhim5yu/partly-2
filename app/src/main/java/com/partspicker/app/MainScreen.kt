@@ -351,7 +351,7 @@ fun MainScreen(
 
             sections.forEach { (sectionKey, sectionRows) ->
                 item(key = "section:${sectionKey}") { SectionHeaderRow(sectionKey) }
-                itemsIndexed(sectionRows, key = { _, r -> r.partId ?: "empty:${r.location.lowercase()}" }) { index, r ->
+                itemsIndexed(sectionRows, key = { _, r -> if (r.partId != null) "part:${r.partId}" else if (r.isEmpty) "empty:${r.location.lowercase()}" else "saved:${r.partNumber.lowercase()}" }) { index, r ->
                     PartRow(
                         row = r,
                         model = if (r.isEmpty) "" else PartsLogic.modelFor(r.partNumber, vm.modelCodes),
@@ -359,7 +359,7 @@ fun MainScreen(
                         showBadge = grouped,
                         showDivider = index != sectionRows.lastIndex,
                         tableScrollState = tableScrollState,
-                        onClick = { vm.openLocSheet(r.location) }
+                        onClick = { if (r.location.isNotBlank()) vm.openLocSheet(r.location) }
                     )
                 }
             }
