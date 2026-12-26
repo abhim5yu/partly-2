@@ -12,6 +12,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +31,11 @@ import androidx.compose.ui.platform.LocalContext
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var aiLocation by remember { mutableStateOf("") }
+    var aiPrompt by remember { mutableStateOf("") }
+    var aiResult by remember { mutableStateOf("") }
+    var aiStatus by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
 
     val matches = vm.savedParts
@@ -199,6 +207,30 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "ai-part-lookup") {
+                    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Radius).background(c.surface2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("AI PART LOOKUP", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Enter an existing Home location to collect its part numbers.", color = c.muted, fontSize = 12.sp)
+                        OutlinedTextField(value = aiLocation, onValueChange = { aiLocation = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Home location") })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillButton(text = "Generate prompt", onClick = {
+                                aiPrompt = vm.buildAiLookupPrompt(aiLocation)
+                                aiStatus = if (aiPrompt.isBlank()) "No part numbers found at this location." else "Prompt ready."
+                            }, height = 44.dp, horizontalPadding = 14.dp)
+                            if (aiPrompt.isNotBlank()) PillButton(text = "Copy prompt", onClick = {
+                                clipboard.setText(AnnotatedString(aiPrompt)); aiStatus = "Prompt copied."
+                            }, height = 44.dp, horizontalPadding = 14.dp)
+                        }
+                        if (aiPrompt.isNotBlank()) OutlinedTextField(value = aiPrompt, onValueChange = {}, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, readOnly = true, label = { Text("AI prompt · up to 50 random part numbers") })
+                        OutlinedTextField(value = aiResult, onValueChange = { aiResult = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6, label = { Text("Paste AI JSON response") })
+                        PillButton(text = "Import results", onClick = {
+                            aiStatus = vm.importAiLookupResults(aiResult)
+                            Toast.makeText(context, aiStatus, Toast.LENGTH_LONG).show()
+                        }, height = 44.dp, horizontalPadding = 18.dp)
+                        if (aiStatus.isNotBlank()) Text(aiStatus, color = c.muted, fontSize = 12.sp)
+                    }
+                }
+
                 item(key = "database-list-heading") {
                     Column(
                         Modifier.padding(horizontal = 22.dp),
@@ -251,6 +283,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     var pn by remember(part.partNumber, part.name) { mutableStateOf(part.partNumber) }
                     var name by remember(part.partNumber, part.name) { mutableStateOf(part.name) }
                     var price by remember(part.partNumber, part.price) { mutableStateOf(part.price) }
+                    var model by remember(part.partNumber, part.model) { mutableStateOf(part.model) }
+                    var variant by remember(part.partNumber, part.variant) { mutableStateOf(part.variant) }
                     var location by remember(part.partNumber, locationValues) {
                         mutableStateOf(locationValues.joinToString(" · "))
                     }
@@ -275,7 +309,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(part.partNumber, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(listOf(part.name, part.price).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "No name or price" }, color = c.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(listOf(part.name, part.model, part.variant, part.price).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "No part details" }, color = c.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Icon(
                                 imageVector = if (expanded) {
@@ -335,6 +369,14 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("VEHICLE MODEL", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    PillField(value = model, onValueChange = { model = it }, placeholder = "Model", modifier = Modifier.fillMaxWidth(), height = 58.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("VARIANT / TRIM", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    PillField(value = variant, onValueChange = { variant = it }, placeholder = "Variant", modifier = Modifier.fillMaxWidth(), height = 58.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("PRICE", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                     PillField(value = price, onValueChange = { price = it }, placeholder = "Price", modifier = Modifier.fillMaxWidth(), height = 58.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false)
                                 }
@@ -378,7 +420,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                                 editError = "Keep the same number of locations, separated by ·. Edit each location in place."
                                             } else if (newLocations.distinctBy { it.lowercase() }.size != newLocations.size) {
                                                 editError = "Each location must be unique."
-                                            } else if (!vm.updateDatabasePart(part.partNumber, pn, name, price)) {
+                                            } else if (!vm.updateDatabasePart(part.partNumber, pn, name, price, model, variant)) {
                                                 editError = "Could not save. Check the part number is valid and not already in use."
                                             } else {
                                                 partRows.forEach { row ->
