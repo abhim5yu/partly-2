@@ -138,7 +138,9 @@ fun MainScreen(
     var presence by remember { mutableStateOf("All") }
     var filterMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
-    val (baseRows, grouped) = remember(vm.parts, vm.locations, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.searchQuery) }
+    val (inventoryRows, grouped) = remember(vm.parts, vm.locations, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.searchQuery) }
+    val baseRows = inventoryRows + vm.savedParts.filterNot { saved -> vm.parts.any { it.partNumber.equals(saved.partNumber, true) } }
+        .map { saved -> ListRow(null, saved.partNumber, "", "", 0, false) }
     val rows = remember(baseRows, vm.savedParts, sortMode, ascending, presence) {
         val filtered = baseRows.filter { row ->
             val saved = vm.savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
