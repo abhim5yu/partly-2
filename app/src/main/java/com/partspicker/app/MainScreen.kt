@@ -793,7 +793,7 @@ private const val TABLE_MIN_WIDTH = 700
 private const val W_PART = 1.4f
 private const val W_LOC = 0.8f
 private const val W_NAME = 1.0f
-private const val W_MODEL = 0.55f
+private const val W_MODEL = 0.9f
 private const val W_PRICE = 0.7f
 
 @Composable
@@ -900,7 +900,8 @@ private fun PartRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                val partName = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.name?.takeIf { it.isNotBlank() } ?: PartCatalog.nameFor(row.partNumber)
+                val savedDetail = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
+                val partName = savedDetail?.name?.takeIf { it.isNotBlank() } ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
                 Text(
                     partName ?: "—",
                     Modifier.weight(W_NAME).padding(end = 5.dp),
@@ -911,16 +912,10 @@ private fun PartRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    if (model.isNotEmpty()) model else "—",
-                    Modifier.weight(W_MODEL),
-                    color = c.muted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(Modifier.weight(W_MODEL), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(savedDetail?.model?.ifBlank { model }.orEmpty().ifBlank { "—" }, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(savedDetail?.variant?.ifBlank { row.variant }.orEmpty().ifBlank { "—" }, color = c.muted.copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 val price = if (row.isEmpty) "" else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.price.orEmpty()
                 Text(price.ifBlank { "—" }, Modifier.weight(W_PRICE), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
