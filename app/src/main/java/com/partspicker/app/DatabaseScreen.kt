@@ -25,7 +25,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit, onOpenKiaCatalogue: () -> Unit = {}) {
+fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -74,17 +74,6 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit, o
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.8).sp
-            )
-            Text(
-                "Kia",
-                Modifier
-                    .clip(PillShape)
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onOpenKiaCatalogue)
-                    .padding(horizontal = 8.dp),
-                color = c.accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
             )
             Text(
                 "Scan",
@@ -261,6 +250,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit, o
                     var expanded by remember(part.partNumber) { mutableStateOf(false) }
                     var pn by remember(part.partNumber, part.name) { mutableStateOf(part.partNumber) }
                     var name by remember(part.partNumber, part.name) { mutableStateOf(part.name) }
+                    var price by remember(part.partNumber, part.price) { mutableStateOf(part.price) }
                     var location by remember(part.partNumber, locationValues) {
                         mutableStateOf(locationValues.joinToString(" · "))
                     }
@@ -283,15 +273,10 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit, o
                                 .padding(vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                part.partNumber,
-                                Modifier.weight(1f),
-                                color = c.text,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(part.partNumber, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(listOf(part.name, part.price).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "No name or price" }, color = c.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             Icon(
                                 imageVector = if (expanded) {
                                     Icons.Filled.KeyboardArrowUp
@@ -350,6 +335,11 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit, o
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("PRICE", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    PillField(value = price, onValueChange = { price = it }, placeholder = "Price", modifier = Modifier.fillMaxWidth(), height = 58.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false)
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
                                         "LOCATION",
                                         color = c.muted,
@@ -388,7 +378,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit, o
                                                 editError = "Keep the same number of locations, separated by ·. Edit each location in place."
                                             } else if (newLocations.distinctBy { it.lowercase() }.size != newLocations.size) {
                                                 editError = "Each location must be unique."
-                                            } else if (!vm.updateDatabasePart(part.partNumber, pn, name)) {
+                                            } else if (!vm.updateDatabasePart(part.partNumber, pn, name, price)) {
                                                 editError = "Could not save. Check the part number is valid and not already in use."
                                             } else {
                                                 partRows.forEach { row ->
