@@ -8,6 +8,7 @@ data class Part(val id: String, val partNumber: String, val location: String, va
 data class SavedPart(
     val partNumber: String,
     val name: String = "",
+    val price: String = "",
     val rawBarcodeValue: String = "",
     val addedAt: Long = System.currentTimeMillis(),
     val editedAt: Long = 0L,
