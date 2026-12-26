@@ -216,6 +216,7 @@ fun PillField(
     onImeAction: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
+    readOnly: Boolean = false,
     horizontalPadding: Dp = 20.dp,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
@@ -237,6 +238,7 @@ fun PillField(
             onValueChange(if (forceUppercase) v.uppercase() else v)
         },
         modifier = mod,
+        readOnly = readOnly,
         singleLine = singleLine,
         minLines = if (singleLine) 1 else minLines,
         textStyle = TextStyle(
