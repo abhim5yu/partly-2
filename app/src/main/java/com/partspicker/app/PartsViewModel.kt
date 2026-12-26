@@ -572,6 +572,47 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         return true
     }
 
+    /** Atomically saves the full part record and this location assignment. */
+    fun updateLocationPartDetails(
+        id: String,
+        oldPartNumber: String,
+        newPartNumber: String,
+        location: String,
+        name: String,
+        price: String,
+        model: String,
+        variant: String
+    ): Boolean {
+        val oldKey = partKey(oldPartNumber)
+        val newPn = newPartNumber.trim()
+        val newKey = partKey(newPn)
+        val newLoc = location.trim()
+        if (newPn.isBlank() || newLoc.isBlank()) return false
+        if (savedParts.any { partKey(it.partNumber) == newKey && partKey(it.partNumber) != oldKey }) return false
+        val target = parts.firstOrNull { it.id == id } ?: return false
+        if (partKey(target.partNumber) != oldKey) return false
+        if (parts.any { it.id != id && partKey(it.partNumber) == newKey && locationKey(it.location) == locationKey(newLoc) }) return false
+        val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(newLoc) }?.singlePartOnly == true
+        if (restricted && parts.any { it.id != id && locationKey(it.location) == locationKey(newLoc) && partKey(it.partNumber) != newKey }) return false
+        val now = System.currentTimeMillis()
+        savedParts = savedParts.map {
+            if (partKey(it.partNumber) == oldKey) it.copy(
+                partNumber = newPn, name = name.trim(), price = price.trim(),
+                model = model.trim(), variant = variant.trim(), editedAt = now
+            ) else it
+        }
+        parts = parts.map {
+            if (it.id == id) it.copy(partNumber = newPn, location = newLoc, variant = variant.trim())
+            else if (partKey(it.partNumber) == oldKey) it.copy(partNumber = newPn)
+            else it
+        }
+        storage.saveSavedParts(savedParts)
+        storage.saveParts(parts)
+        locSheetKey = newLoc.lowercase()
+        editingPartId = null
+        return true
+    }
+
     /** Applies the one-part-number rule to every location in a group. */
     fun setLocationGroupSinglePart(ids: Set<String>, enabled: Boolean): Boolean {
         if (ids.isEmpty()) return false
