@@ -298,12 +298,19 @@ ${org.json.JSONArray(numbers).toString(2)}"""
     }
 
     fun importAiLookupResults(raw: String): String {
-        val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val cleaned = raw.trim()
+            .replace("\\[", "[")
+            .replace("\\]", "]")
+            .replace("```json", "", ignoreCase = true)
+            .replace("```", "")
+            .trim()
         val start = cleaned.indexOf('[')
         val end = cleaned.lastIndexOf(']')
         if (start < 0 || end < start) return "No JSON array found."
         val rows = try { org.json.JSONArray(cleaned.substring(start, end + 1)) }
-            catch (_: Exception) { return "Invalid JSON. Paste the AI JSON array." }
+            catch (_: Exception) {
+                return "Invalid JSON. Remove any text outside the [ ... ] array and try again."
+            }
         var updated = 0
         var skipped = 0
         val now = System.currentTimeMillis()
