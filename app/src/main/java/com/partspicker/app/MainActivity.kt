@@ -151,7 +151,6 @@ fun PartsPickerApp(
             }
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var showDatabase by rememberSaveable { mutableStateOf(false) }
-            var showKiaCatalogue by rememberSaveable { mutableStateOf(false) }
             var showLocations by rememberSaveable { mutableStateOf(false) }
             val completeOnboarding = {
                 context.getSharedPreferences("parts_picker", android.content.Context.MODE_PRIVATE)
@@ -160,9 +159,8 @@ fun PartsPickerApp(
             }
             val listState = rememberLazyListState()
 
-            BackHandler(enabled = showOnboarding || showSettings || showDatabase || showKiaCatalogue || showLocations || vm.searchQuery.isNotBlank()) {
+            BackHandler(enabled = showOnboarding || showSettings || showDatabase || showLocations || vm.searchQuery.isNotBlank()) {
                 if (showOnboarding) completeOnboarding()
-                else if (showKiaCatalogue) showKiaCatalogue = false
                 else if (showSettings || showDatabase || showLocations) {
                     showSettings = false
                     showDatabase = false
@@ -175,12 +173,10 @@ fun PartsPickerApp(
             when {
                 showOnboarding -> OnboardingScreen(onComplete = completeOnboarding)
                 showSettings -> SettingsScreen(vm, onBack = { showSettings = false }, onExportBackup, onImportBackup)
-                showKiaCatalogue -> KiaCatalogueScreen(onBack = { showKiaCatalogue = false })
                 showDatabase -> DatabaseScreen(
                     vm,
                     onBack = { showDatabase = false },
-                    onScan = onScan,
-                    onOpenKiaCatalogue = { showKiaCatalogue = true }
+                    onScan = onScan
                 )
                 showLocations -> LocationsScreen(vm, onBack = { showLocations = false })
                 else -> MainScreen(
