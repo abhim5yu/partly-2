@@ -128,9 +128,12 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val message = try {
                 val (tag, htmlUrl) = updateRepository.fetchLatestRelease()
+                val pr = try { updateRepository.fetchLatestOpenPullRequest() } catch (_: Exception) { null }
                 if (isNewerVersion(tag, currentVersion)) {
                     withContext(Dispatchers.Main) { updateInfo = UpdateInfo(tag, htmlUrl) }
-                    "Update available — v$tag"
+                    "Release update available — v$tag" + (pr?.let { " · PR also available: ${it.first}" } ?: "")
+                } else if (pr != null) {
+                    "Release is current (v$currentVersion). Open PR: ${pr.first}"
                 } else {
                     "You're up to date (v$currentVersion)"
                 }
@@ -250,7 +253,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         return first.takeIf { isPlausiblePartNumber(it) }.orEmpty()
     }
 
-    fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String): Boolean {
+    fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String, price: String = ""): Boolean {
         val oldKey = partKey(oldPartNumber)
         val pn = newPartNumber.trim()
         if (pn.isEmpty()) return false
@@ -266,7 +269,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (restrictedConflict) return false
         val now = System.currentTimeMillis()
         if (savedParts.none { partKey(it.partNumber) == oldKey }) return false
-        savedParts = savedParts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn, name = name.trim(), editedAt = now) else it }
+        savedParts = savedParts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn, name = name.trim(), price = price.trim(), editedAt = now) else it }
         parts = parts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn) else it }
         storage.saveSavedParts(savedParts)
         storage.saveParts(parts)
@@ -635,11 +638,12 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             val pnKey = key(pn)
             val existingSavedIndex = savedList.indexOfFirst { key(it.partNumber) == pnKey }
             if (existingSavedIndex < 0) {
-                savedList.add(SavedPart(partNumber = pn, name = row.partName.trim()))
+                savedList.add(SavedPart(partNumber = pn, name = row.partName.trim(), price = row.price.trim()))
                 partsAdded++
-            } else if (row.partName.isNotBlank() && savedList[existingSavedIndex].name != row.partName.trim()) {
+            } else if ((row.partName.isNotBlank() && savedList[existingSavedIndex].name != row.partName.trim()) || (row.price.isNotBlank() && savedList[existingSavedIndex].price != row.price.trim())) {
                 savedList[existingSavedIndex] = savedList[existingSavedIndex].copy(
-                    name = row.partName.trim(), editedAt = System.currentTimeMillis()
+                    name = row.partName.trim().ifBlank { savedList[existingSavedIndex].name },
+                    price = row.price.trim().ifBlank { savedList[existingSavedIndex].price }, editedAt = System.currentTimeMillis()
                 )
                 namesUpdated++
             }
