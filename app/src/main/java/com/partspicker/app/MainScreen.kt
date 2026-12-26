@@ -32,6 +32,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -86,10 +93,13 @@ private data class ListRow(
  * not plain string order). The home screen then groups this single sorted list into
  * "13A" / "13B" / "13C"-style sections for display.
  */
-private fun buildRows(parts: List<Part>, locations: List<LocationItem>, query: String): Pair<List<ListRow>, Boolean> {
+private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedParts: List<SavedPart>, query: String): Pair<List<ListRow>, Boolean> {
     val q = query.trim().lowercase()
-    val matchingParts = parts.filter {
-        q.isEmpty() || it.partNumber.lowercase().contains(q) || it.location.lowercase().contains(q)
+    val matchingParts = parts.filter { part ->
+        val saved = savedParts.firstOrNull { it.partNumber.equals(part.partNumber, true) }
+        q.isEmpty() || part.partNumber.contains(q, true) || part.location.contains(q, true) ||
+            saved?.name?.contains(q, true) == true || saved?.model?.contains(q, true) == true ||
+            saved?.variant?.contains(q, true) == true || saved?.price?.contains(q, true) == true
     }
 
     val usedLower = parts.map { it.location.lowercase() }.toHashSet()
@@ -135,23 +145,13 @@ fun MainScreen(
     rememberPartCatalogLoaded()
     var sortMode by remember { mutableStateOf("Location") }
     var ascending by remember { mutableStateOf(true) }
-    var presence by remember { mutableStateOf("All") }
-    var filterMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
-    val (inventoryRows, grouped) = remember(vm.parts, vm.locations, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.searchQuery) }
+    val (inventoryRows, grouped) = remember(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) }
+    val query = vm.searchQuery.trim()
     val baseRows = inventoryRows + vm.savedParts.filterNot { saved -> vm.parts.any { it.partNumber.equals(saved.partNumber, true) } }
+        .filter { saved -> query.isBlank() || saved.partNumber.contains(query, true) || saved.name.contains(query, true) || saved.model.contains(query, true) || saved.variant.contains(query, true) || saved.price.contains(query, true) }
         .map { saved -> ListRow(null, saved.partNumber, "", "", 0, false) }
-    val rows = remember(baseRows, vm.savedParts, sortMode, ascending, presence) {
-        val filtered = baseRows.filter { row ->
-            val saved = vm.savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
-            when (presence) {
-                "Has location" -> row.location.isNotBlank()
-                "No location" -> row.location.isBlank()
-                "Has name" -> !saved?.name.isNullOrBlank()
-                "No name" -> saved?.name.isNullOrBlank()
-                else -> true
-            }
-        }
+    val rows = remember(baseRows, vm.savedParts, sortMode, ascending) {
         val comparator = Comparator<ListRow> { a, b ->
             val result = when (sortMode) {
                 "Name" -> (vm.savedParts.firstOrNull { it.partNumber.equals(a.partNumber, true) }?.name.orEmpty()).compareTo(vm.savedParts.firstOrNull { it.partNumber.equals(b.partNumber, true) }?.name.orEmpty(), true)
@@ -161,13 +161,20 @@ fun MainScreen(
             }
             if (ascending) result else -result
         }
-        filtered.sortedWith(comparator)
+        baseRows.sortedWith(comparator)
     }
     val sections = remember(rows) { rows.groupBy { PartsLogic.sectionKeyOf(it.location) } }
     val dupCount = remember(vm.parts, vm.ignoredDups) {
         PartsLogic.findDuplicates(vm.parts, vm.ignoredDups).size
     }
     val partFocus = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+    BackHandler(enabled = imeVisible) {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+    }
     // One shared horizontal offset keeps every table row aligned with its header.
     val tableScrollState = rememberScrollState()
     LaunchedEffect(vm.focusPartTick) {
@@ -193,7 +200,18 @@ fun MainScreen(
     val glassBackdrop = rememberGlassBackdrop()
 
     Box(Modifier.fillMaxWidth().fillMaxHeight().background(c.bg)) {
-        Box(Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)) {
+        Box(
+            Modifier.fillMaxSize().background(c.bg).glassBackdropSource(glassBackdrop)
+                .pointerInput(imeVisible) {
+                    if (imeVisible) {
+                        var drag = 0f
+                        detectVerticalDragGestures(
+                            onDragEnd = { if (drag > 48f) { keyboardController?.hide(); focusManager.clearFocus() }; drag = 0f },
+                            onVerticalDrag = { _, amount -> drag += amount }
+                        )
+                    }
+                }
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -309,27 +327,6 @@ fun MainScreen(
                 )
             }
 
-            item(key = "filters") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box {
-                        Text("Filter · $presence", Modifier.clip(PillShape).background(c.surface2).clickable { filterMenu = true }.padding(horizontal = 12.dp, vertical = 9.dp), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
-                            listOf("All", "Has location", "No location", "Has name", "No name").forEach { option ->
-                                DropdownMenuItem(text = { Text(option) }, onClick = { presence = option; filterMenu = false })
-                            }
-                        }
-                    }
-                    Box {
-                        Text("Sort · $sortMode", Modifier.clip(PillShape).background(c.surface2).clickable { sortMenu = true }.padding(horizontal = 12.dp, vertical = 9.dp), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                            listOf("Location", "Name", "Import time", "Part number").forEach { option ->
-                                DropdownMenuItem(text = { Text(option) }, onClick = { sortMode = option; sortMenu = false })
-                            }
-                        }
-                    }
-                    Text(if (ascending) "↑ ASC" else "↓ DESC", Modifier.clip(PillShape).background(c.surface2).clickable { ascending = !ascending }.padding(horizontal = 10.dp, vertical = 9.dp), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
             item(key = "thead") { TableHeader(tableScrollState) }
 
             if (sections.isEmpty()) {
