@@ -764,6 +764,15 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
 }
 
 private const val TABLE_MIN_WIDTH = 700
+
+/**
+ * Add invisible break opportunities inside unusually long identifiers so a single
+ * unbroken token cannot spill across a table cell.
+ */
+private fun wrapLongCellTokens(value: String): String =
+    Regex("\\S{13,}").replace(value) { match ->
+        match.value.chunked(12).joinToString("\u200B")
+    }
 private const val W_PART = 1.4f
 private const val W_LOC = 0.8f
 private const val W_NAME = 1.0f
@@ -878,7 +887,7 @@ private fun PartRow(
                 val savedDetail = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
                 val partName = savedDetail?.name?.takeIf { it.isNotBlank() } ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
                 Text(
-                    partName ?: "—",
+                    wrapLongCellTokens(partName ?: "—"),
                     Modifier.weight(W_NAME).padding(end = 5.dp),
                     color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
                     fontWeight = FontWeight.Medium,
@@ -889,8 +898,8 @@ private fun PartRow(
                     overflow = TextOverflow.Clip
                 )
                 Column(Modifier.weight(W_MODEL), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(savedDetail?.model?.ifBlank { model }.orEmpty().ifBlank { "—" }, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
-                    Text(savedDetail?.variant?.ifBlank { row.variant }.orEmpty().ifBlank { "—" }, color = c.muted.copy(alpha = 0.8f), fontSize = 10.sp, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                    Text(wrapLongCellTokens(savedDetail?.model?.ifBlank { model }.orEmpty().ifBlank { "—" }), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                    Text(wrapLongCellTokens(savedDetail?.variant?.ifBlank { row.variant }.orEmpty().ifBlank { "—" }), color = c.muted.copy(alpha = 0.8f), fontSize = 10.sp, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                 }
                 val price = if (row.isEmpty) "" else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.price.orEmpty()
                 Text(price.ifBlank { "—" }, Modifier.weight(W_PRICE), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)

@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -274,7 +276,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -399,12 +401,11 @@ Rules:
 
 data class AiImportRow(val partNumber: String, val location: String, val partName: String, val price: String = "")
 
-private fun parseAiImportText(text: String): List<AiImportRow> {
+internal fun parseAiImportText(text: String): List<AiImportRow> {
     fun value(obj: org.json.JSONObject, vararg keys: String): String {
-        keys.forEach { key ->
-            if (obj.has(key) && !obj.isNull(key)) return obj.opt(key).toString().trim()
-        }
-        return ""
+        val wanted = keys.map { it.lowercase() }.toSet()
+        val actualKey = obj.keys().asSequence().firstOrNull { it.lowercase() in wanted } ?: return ""
+        return if (obj.isNull(actualKey)) "" else obj.opt(actualKey).toString().trim()
     }
 
     var fromJsonArray: ((org.json.JSONArray) -> List<AiImportRow>)? = null
@@ -416,9 +417,9 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
             if (nested is org.json.JSONArray) return fromJsonArray?.invoke(nested).orEmpty()
         }
         val pn = value(obj, "partnumber", "part_number", "partNumber", "partNo", "part_no", "pn")
-        val loc = value(obj, "location", "locationCode", "location_code", "loc")
+        val loc = value(obj, "partLocation", "part_location", "partlocation", "location", "locationCode", "location_code", "loc")
         if (pn.isBlank()) return emptyList()
-        return listOf(AiImportRow(pn, loc, value(obj, "partName", "part_name", "name"), value(obj, "price", "partAmount", "part_amt", "amount")))
+        return listOf(AiImportRow(pn, loc, value(obj, "partName", "part_name", "partname", "name"), value(obj, "price", "partAmount", "part_amt", "amount")))
     }
 
     fromJsonArray = { array ->
@@ -469,23 +470,29 @@ private fun parseAiImportText(text: String): List<AiImportRow> {
             content.equals("partnumber | location", true) ||
             content.equals("part number | location", true)) return@mapNotNull null
 
-        val fields = content.split('|', limit = 2).map { it.trim() }
-        val pn: String
-        val loc: String
-        if (fields.size == 2) {
-            pn = fields[0]
-            loc = fields[1]
-        } else {
-            // A single part number is valid and intentionally has no location.
-            val tokens = content.split(Regex("\\s+"))
-            pn = tokens.firstOrNull().orEmpty()
-            loc = ""
-        }
+        if (content.startsWith("partnumber |", true) ||
+            content.startsWith("part number |", true) ||
+            content.startsWith("partnumber,", true) ||
+            content.startsWith("part number,", true)) return@mapNotNull null
+
+        // Supported order: part number, location, part name, optional price.
+        // Pipe, tab, and comma-delimited AI output all map to the same fields.
+        val fields = when {
+            '|' in content -> content.split('|', limit = 4)
+            '\\t' in content -> content.split('\\t', limit = 4)
+            ',' in content -> content.split(',', limit = 4)
+            else -> listOf(content)
+        }.map { it.trim() }
+        val pn = fields.getOrNull(0).orEmpty()
+        val loc = fields.getOrNull(1).orEmpty()
+        val partName = fields.getOrNull(2).orEmpty()
+        val price = fields.getOrNull(3).orEmpty()
         if (pn.isBlank() || !pn.all { it.isLetterOrDigit() || it in "-_./" }) return@mapNotNull null
         AiImportRow(
             partNumber = pn,
             location = loc.replace(Regex("\\s+"), ""),
-            partName = ""
+            partName = partName,
+            price = price
         )
     }.toList()
 }
