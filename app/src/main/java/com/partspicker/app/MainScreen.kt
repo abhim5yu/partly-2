@@ -646,7 +646,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 2,
-                                    overflow = TextOverflow.Clip
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             if (name.isNotBlank()) {
