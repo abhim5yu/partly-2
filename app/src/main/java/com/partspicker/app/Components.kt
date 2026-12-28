@@ -81,7 +81,10 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         color = LocalAppColors.current.muted,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp
+        letterSpacing = 1.5.sp,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip
     )
 }
 
