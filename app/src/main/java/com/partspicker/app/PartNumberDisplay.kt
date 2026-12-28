@@ -40,7 +40,8 @@ fun PartNumberText(
     overflow: TextOverflow = TextOverflow.Ellipsis
 ) {
     val c = LocalAppColors.current
-    val compact = value.filterNot(Char::isWhitespace)
+    val singleLineValue = value.replace("\n", " ").replace("\r", " ").trim()
+    val compact = singleLineValue.filterNot(Char::isWhitespace)
     val groups = when {
         compact.length == 10 -> listOf(compact.substring(0, 5), compact.substring(5, 10))
         compact.length > 10 -> listOf(
@@ -52,7 +53,7 @@ fun PartNumberText(
     }
     val styled = buildAnnotatedString {
         if (groups.isEmpty()) {
-            append(value)
+            append(singleLineValue)
         } else {
             groups.forEachIndexed { index, group ->
                 if (index > 0) append("\u2009")
@@ -72,6 +73,7 @@ fun PartNumberText(
         fontWeight = fontWeight,
         fontSize = fontSize,
         maxLines = maxLines,
+        softWrap = false,
         overflow = overflow
     )
 }
