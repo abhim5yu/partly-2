@@ -184,6 +184,7 @@ fun PartsPickerApp(
                     listState,
                     onOpenSettings = { showSettings = true },
                     onOpenDatabase = { showDatabase = true },
+                    onEditPart = { partNumber -> vm.databaseEditTarget = partNumber; showDatabase = true },
                     onOpenLocations = { showLocations = true }
                 )
             }
