@@ -771,8 +771,8 @@ private val TABLE_WIDTH = 922.dp
  * unbroken token cannot spill across a table cell.
  */
 private fun wrapLongCellTokens(value: String): String =
-    Regex("\\S{13,}").replace(value) { match ->
-        match.value.chunked(12).joinToString("\u200B")
+    Regex("\\S{7,}").replace(value) { match ->
+        match.value.chunked(6).joinToString("\u200B")
     }
 
 @Composable
@@ -841,7 +841,7 @@ private fun PartRow(
                         )
                     } else {
                         PartNumberText(
-                            wrapLongCellTokens(row.partNumber),
+                            row.partNumber,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             maxLines = Int.MAX_VALUE,
