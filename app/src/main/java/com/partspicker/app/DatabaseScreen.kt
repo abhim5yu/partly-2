@@ -36,7 +36,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     var aiPrompt by remember { mutableStateOf("") }
     var aiResult by remember { mutableStateOf("") }
     var aiStatus by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+    var query by remember(vm.databaseEditTarget) { mutableStateOf(vm.databaseEditTarget.orEmpty()) }
 
     val matches = vm.savedParts
         .filter {
@@ -307,7 +307,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         .map { it.location }
                         .distinctBy { it.lowercase() }
 
-                    var expanded by remember(part.partNumber) { mutableStateOf(false) }
+                    var expanded by remember(part.partNumber, vm.databaseEditTarget) { mutableStateOf(part.partNumber.equals(vm.databaseEditTarget, true)) }
                     var pn by remember(part.partNumber, part.name) { mutableStateOf(part.partNumber) }
                     var name by remember(part.partNumber, part.name) { mutableStateOf(part.name) }
                     var price by remember(part.partNumber, part.price) { mutableStateOf(part.price) }
@@ -317,7 +317,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         mutableStateOf(locationValues.joinToString(" · "))
                     }
                     var editError by remember(part.partNumber) { mutableStateOf("") }
-                    var isEditing by remember(part.partNumber) { mutableStateOf(false) }
+                    var isEditing by remember(part.partNumber, vm.databaseEditTarget) { mutableStateOf(part.partNumber.equals(vm.databaseEditTarget, true)) }
 
                     Column(
                         Modifier
@@ -498,6 +498,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                                 Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
                                                 isEditing = false
                                                 expanded = false
+                                                vm.databaseEditTarget = null
                                             }
                                         },
                                         height = 44.dp,
