@@ -37,7 +37,8 @@ fun PartNumberText(
     fontSize: TextUnit = 15.sp,
     fontWeight: FontWeight = FontWeight.Bold,
     maxLines: Int = 1,
-    overflow: TextOverflow = TextOverflow.Ellipsis
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+    softWrap: Boolean = false
 ) {
     val c = LocalAppColors.current
     val singleLineValue = value.replace("\n", " ").replace("\r", " ").trim()
@@ -73,7 +74,7 @@ fun PartNumberText(
         fontWeight = fontWeight,
         fontSize = fontSize,
         maxLines = maxLines,
-        softWrap = false,
+        softWrap = softWrap,
         overflow = overflow
     )
 }
