@@ -764,7 +764,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private val TABLE_WIDTH = 775.dp
+private val TABLE_WIDTH = 655.dp
 
 /**
  * Add invisible break opportunities inside unusually long identifiers so a single
