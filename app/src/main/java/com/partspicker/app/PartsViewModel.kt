@@ -50,6 +50,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var locSheetConfirming by mutableStateOf(false); private set
     var locArmedPartId by mutableStateOf<String?>(null); private set
     var editingPartId by mutableStateOf<String?>(null)
+    var databaseEditTarget by mutableStateOf<String?>(null)
     var backupStatus by mutableStateOf("")
 
     var updateInfo by mutableStateOf<UpdateInfo?>(null); private set
