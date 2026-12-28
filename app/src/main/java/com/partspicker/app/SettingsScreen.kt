@@ -479,7 +479,7 @@ internal fun parseAiImportText(text: String): List<AiImportRow> {
         // Pipe, tab, and comma-delimited AI output all map to the same fields.
         val fields = when {
             '|' in content -> content.split('|', limit = 4)
-            '\\t' in content -> content.split('\\t', limit = 4)
+            '\t' in content -> content.split('\t', limit = 4)
             ',' in content -> content.split(',', limit = 4)
             else -> listOf(content)
         }.map { it.trim() }
