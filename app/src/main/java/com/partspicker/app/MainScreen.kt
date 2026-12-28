@@ -871,8 +871,9 @@ private fun PartRow(
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = true,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip
                 )
                 val savedDetail = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
                 val partName = savedDetail?.name?.takeIf { it.isNotBlank() } ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
@@ -883,15 +884,16 @@ private fun PartRow(
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = true,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip
                 )
                 Column(Modifier.weight(W_MODEL), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(savedDetail?.model?.ifBlank { model }.orEmpty().ifBlank { "—" }, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(savedDetail?.variant?.ifBlank { row.variant }.orEmpty().ifBlank { "—" }, color = c.muted.copy(alpha = 0.8f), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(savedDetail?.model?.ifBlank { model }.orEmpty().ifBlank { "—" }, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+                    Text(savedDetail?.variant?.ifBlank { row.variant }.orEmpty().ifBlank { "—" }, color = c.muted.copy(alpha = 0.8f), fontSize = 10.sp, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
                 }
                 val price = if (row.isEmpty) "" else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.price.orEmpty()
-                Text(price.ifBlank { "—" }, Modifier.weight(W_PRICE), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(price.ifBlank { "—" }, Modifier.weight(W_PRICE), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
             }
             if (showDivider) HorizontalDivider(color = c.line)
         }
