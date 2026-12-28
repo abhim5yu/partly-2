@@ -835,17 +835,18 @@ private fun PartRow(
                             fontStyle = FontStyle.Italic,
                             fontWeight = FontWeight.Medium,
                             fontSize = 14.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = Int.MAX_VALUE,
+                            softWrap = true,
+                            overflow = TextOverflow.Clip
                         )
                     } else {
                         PartNumberText(
-                            row.partNumber,
+                            wrapLongCellTokens(row.partNumber),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = Int.MAX_VALUE,
+                            softWrap = true,
+                            overflow = TextOverflow.Clip
                         )
                         if (row.variant.isNotEmpty() || (showBadge && row.extra > 0)) {
                             Text(
@@ -856,9 +857,9 @@ private fun PartRow(
                                 color = c.muted,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = Int.MAX_VALUE,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip
                             )
                         }
                     }
@@ -869,9 +870,9 @@ private fun PartRow(
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = Int.MAX_VALUE,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip
                 )
                 val savedDetail = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
                 val partName = savedDetail?.name?.takeIf { it.isNotBlank() }
@@ -883,9 +884,9 @@ private fun PartRow(
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = Int.MAX_VALUE,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip
                 )
                 val modelAndVariant = listOf(
                     savedDetail?.model?.ifBlank { model }.orEmpty(),
@@ -898,8 +899,8 @@ private fun PartRow(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = Int.MAX_VALUE,
+                    softWrap = true,
                     overflow = TextOverflow.Clip
                 )
                 val price = if (row.isEmpty) "" else savedDetail?.price.orEmpty()
@@ -911,9 +912,9 @@ private fun PartRow(
                     fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = Int.MAX_VALUE,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip
                 )
             }
             if (showDivider) HorizontalDivider(color = c.line)
