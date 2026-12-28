@@ -787,13 +787,14 @@ private fun TableHeader(scrollState: ScrollState) {
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SectionLabel("Part number", Modifier.width(135.dp).padding(horizontal = 12.dp))
-                SectionLabel("Location", Modifier.width(95.dp).padding(horizontal = 12.dp))
-                SectionLabel("Part name", Modifier.width(150.dp).padding(horizontal = 12.dp))
-                SectionLabel("Model", Modifier.width(190.dp).padding(horizontal = 12.dp))
-                SectionLabel("Price", Modifier.width(85.dp).padding(horizontal = 12.dp))
+                SectionLabel("Part number", Modifier.weight(1.15f).padding(horizontal = 6.dp))
+                SectionLabel("Location", Modifier.width(36.dp))
+                SectionLabel("Part name", Modifier.weight(1.85f).padding(horizontal = 6.dp))
+                SectionLabel("Model", Modifier.width(36.dp))
+                SectionLabel("Price", Modifier.width(65.dp).padding(horizontal = 4.dp))
             }
             HorizontalDivider(color = c.line)
         }
@@ -820,10 +821,11 @@ private fun PartRow(
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
-                    Modifier.width(135.dp).padding(horizontal = 12.dp),
+                    Modifier.weight(1.15f).padding(horizontal = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     if (row.isEmpty) {
@@ -862,8 +864,8 @@ private fun PartRow(
                     }
                 }
                 Text(
-                    row.location.ifBlank { "—" },
-                    Modifier.width(95.dp).padding(horizontal = 12.dp),
+                    row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
+                    Modifier.width(36.dp),
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
@@ -875,14 +877,14 @@ private fun PartRow(
                 val partName = savedDetail?.name?.takeIf { it.isNotBlank() }
                     ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
                 Text(
-                    wrapLongCellTokens(partName ?: "—"),
-                    Modifier.width(150.dp).padding(horizontal = 12.dp),
+                    (partName ?: "—").replace("\n", " ").replace("\r", " ").trim(),
+                    Modifier.weight(1.85f).padding(horizontal = 6.dp),
                     color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
-                    maxLines = 3,
-                    softWrap = true,
+                    maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
                 val modelAndVariant = listOf(
@@ -890,20 +892,21 @@ private fun PartRow(
                     savedDetail?.variant?.ifBlank { row.variant }.orEmpty()
                 ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "—" }
                 Text(
-                    wrapLongCellTokens(modelAndVariant),
-                    Modifier.width(190.dp).padding(horizontal = 12.dp),
+                    modelAndVariant.replace("\n", " ").replace("\r", " ").trim(),
+                    Modifier.width(36.dp),
                     color = c.muted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
-                    maxLines = 3,
-                    softWrap = true,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
                 val price = if (row.isEmpty) "" else savedDetail?.price.orEmpty()
                 Text(
                     price.ifBlank { "—" },
-                    Modifier.width(85.dp).padding(horizontal = 12.dp),
+                    Modifier.width(65.dp).padding(horizontal = 4.dp),
                     color = c.muted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
