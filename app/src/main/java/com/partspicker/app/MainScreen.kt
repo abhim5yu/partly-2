@@ -199,7 +199,7 @@ fun MainScreen(
                 .fillMaxHeight()
                 .statusBarsPadding()
                 .imePadding(),
-            contentPadding = PaddingValues(bottom = 150.dp)
+            contentPadding = PaddingValues(bottom = 88.dp)
         ) {
             if (!searching) {
                 vm.updateInfo?.let { info ->
@@ -646,7 +646,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Clip
                                 )
                             }
                             if (name.isNotBlank()) {
@@ -764,7 +764,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private val TABLE_WIDTH = 655.dp
+private val TABLE_WIDTH = 922.dp
 
 /**
  * Add invisible break opportunities inside unusually long identifiers so a single
@@ -778,7 +778,7 @@ private fun wrapLongCellTokens(value: String): String =
 @Composable
 private fun TableHeader(scrollState: ScrollState) {
     val c = LocalAppColors.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).horizontalScroll(scrollState)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).horizontalScroll(scrollState)) {
         Column(
             Modifier
                 .width(TABLE_WIDTH)
@@ -790,11 +790,11 @@ private fun TableHeader(scrollState: ScrollState) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SectionLabel("Part number", Modifier.width(135.dp).padding(horizontal = 12.dp))
-                SectionLabel("Location", Modifier.width(36.dp))
-                SectionLabel("Part name", Modifier.weight(0.48f).padding(start = 16.dp, end = 4.dp))
-                SectionLabel("Model", Modifier.weight(0.27f).padding(horizontal = 4.dp))
-                SectionLabel("Price", Modifier.weight(0.25f).padding(end = 8.dp))
+                SectionLabel("Part number", Modifier.width(190.dp).padding(horizontal = 12.dp))
+                SectionLabel("Location", Modifier.width(80.dp))
+                SectionLabel("Part name", Modifier.width(250.dp).padding(horizontal = 8.dp))
+                SectionLabel("Model", Modifier.width(250.dp).padding(horizontal = 8.dp))
+                SectionLabel("Price", Modifier.width(120.dp).padding(horizontal = 8.dp))
             }
             HorizontalDivider(color = c.line)
         }
@@ -812,7 +812,7 @@ private fun PartRow(
     onClick: () -> Unit
 ) {
     val c = LocalAppColors.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).horizontalScroll(tableScrollState)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).horizontalScroll(tableScrollState)) {
         Column(
             Modifier
                 .width(TABLE_WIDTH)
@@ -825,7 +825,7 @@ private fun PartRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
-                    Modifier.width(135.dp).padding(horizontal = 12.dp),
+                    Modifier.width(190.dp).padding(horizontal = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     if (row.isEmpty) {
@@ -865,7 +865,7 @@ private fun PartRow(
                 }
                 Text(
                     row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
-                    Modifier.width(36.dp),
+                    Modifier.width(80.dp),
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
@@ -878,7 +878,7 @@ private fun PartRow(
                     ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
                 Text(
                     (partName ?: "—").replace("\n", " ").replace("\r", " ").trim(),
-                    Modifier.weight(0.48f).padding(start = 16.dp, end = 4.dp),
+                    Modifier.width(250.dp).padding(horizontal = 8.dp),
                     color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
@@ -893,7 +893,7 @@ private fun PartRow(
                 ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "—" }
                 Text(
                     modelAndVariant.replace("\n", " ").replace("\r", " ").trim(),
-                    Modifier.weight(0.27f).padding(horizontal = 4.dp),
+                    Modifier.width(250.dp).padding(horizontal = 8.dp),
                     color = c.muted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -905,7 +905,7 @@ private fun PartRow(
                 val price = if (row.isEmpty) "" else savedDetail?.price.orEmpty()
                 Text(
                     price.ifBlank { "—" },
-                    Modifier.weight(0.25f).padding(end = 8.dp),
+                    Modifier.width(120.dp).padding(horizontal = 8.dp),
                     color = c.muted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
