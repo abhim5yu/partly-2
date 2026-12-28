@@ -865,7 +865,7 @@ private fun PartRow(
                     }
                 }
                 Text(
-                    row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
+                    wrapLongCellTokens(row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" }),
                     Modifier.width(80.dp),
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
@@ -878,7 +878,7 @@ private fun PartRow(
                 val partName = savedDetail?.name?.takeIf { it.isNotBlank() }
                     ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
                 Text(
-                    (partName ?: "—").replace("\n", " ").replace("\r", " ").trim(),
+                    wrapLongCellTokens((partName ?: "—").replace("\n", " ").replace("\r", " ").trim()),
                     Modifier.width(250.dp).padding(horizontal = 8.dp),
                     color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
                     fontWeight = FontWeight.Medium,
@@ -893,7 +893,7 @@ private fun PartRow(
                     savedDetail?.variant?.ifBlank { row.variant }.orEmpty()
                 ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "—" }
                 Text(
-                    modelAndVariant.replace("\n", " ").replace("\r", " ").trim(),
+                    wrapLongCellTokens(modelAndVariant.replace("\n", " ").replace("\r", " ").trim()),
                     Modifier.width(250.dp).padding(horizontal = 8.dp),
                     color = c.muted,
                     fontSize = 12.sp,
