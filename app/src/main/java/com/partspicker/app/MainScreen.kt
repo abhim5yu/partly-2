@@ -910,7 +910,7 @@ private fun PartRow(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    fontFeatureSettings = "tnum",
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
