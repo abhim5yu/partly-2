@@ -130,6 +130,7 @@ fun MainScreen(
     listState: LazyListState,
     onOpenSettings: () -> Unit,
     onOpenDatabase: () -> Unit,
+    onEditPart: (String) -> Unit,
     onOpenLocations: () -> Unit
 ) {
     var showModelCodes by remember { mutableStateOf(false) }
@@ -333,7 +334,7 @@ fun MainScreen(
                         showBadge = grouped,
                         showDivider = index != sectionRows.lastIndex,
                         tableScrollState = tableScrollState,
-                        onClick = { if (r.location.isNotBlank()) vm.openLocSheet(r.location) }
+                        onClick = { if (r.partNumber.isNotBlank()) onEditPart(r.partNumber) else if (r.location.isNotBlank()) vm.openLocSheet(r.location) }
                     )
                 }
             }
