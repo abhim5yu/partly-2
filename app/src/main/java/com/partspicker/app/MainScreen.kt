@@ -763,7 +763,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private const val TABLE_MIN_WIDTH = 700
+private val TABLE_MIN_WIDTH = 328.dp
 
 /**
  * Add invisible break opportunities inside unusually long identifiers so a single
@@ -782,10 +782,12 @@ private const val W_PRICE = 0.7f
 @Composable
 private fun TableHeader(scrollState: ScrollState) {
     val c = LocalAppColors.current
-    Box(Modifier.padding(horizontal = 16.dp).horizontalScroll(scrollState)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+        val tableWidth = maxWidth.coerceAtLeast(TABLE_MIN_WIDTH)
+        Box(Modifier.horizontalScroll(scrollState)) {
         Column(
             Modifier
-                .width(TABLE_MIN_WIDTH.dp)
+                .width(tableWidth)
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(c.surface)
         ) {
@@ -797,6 +799,7 @@ private fun TableHeader(scrollState: ScrollState) {
                 SectionLabel("Price", Modifier.weight(W_PRICE))
             }
             HorizontalDivider(color = c.line)
+        }
         }
     }
 }
@@ -812,10 +815,12 @@ private fun PartRow(
     onClick: () -> Unit
 ) {
     val c = LocalAppColors.current
-    Box(Modifier.padding(horizontal = 16.dp).horizontalScroll(tableScrollState)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+        val tableWidth = maxWidth.coerceAtLeast(TABLE_MIN_WIDTH)
+        Box(Modifier.horizontalScroll(tableScrollState)) {
         Column(
             Modifier
-                .width(TABLE_MIN_WIDTH.dp)
+                .width(tableWidth)
                 .background(c.surface)
                 .clickable(onClick = onClick)
         ) {
@@ -905,6 +910,7 @@ private fun PartRow(
                 Text(price.ifBlank { "—" }, Modifier.weight(W_PRICE), color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, softWrap = true, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
             }
             if (showDivider) HorizontalDivider(color = c.line)
+        }
         }
     }
 }
