@@ -151,6 +151,11 @@ fun MainScreen(
             val result = when (sortMode) {
                 "Name" -> (vm.savedParts.firstOrNull { it.partNumber.equals(a.partNumber, true) }?.name.orEmpty()).compareTo(vm.savedParts.firstOrNull { it.partNumber.equals(b.partNumber, true) }?.name.orEmpty(), true)
                 "Import time" -> (vm.savedParts.firstOrNull { it.partNumber.equals(a.partNumber, true) }?.addedAt ?: 0L).compareTo(vm.savedParts.firstOrNull { it.partNumber.equals(b.partNumber, true) }?.addedAt ?: 0L)
+                "Recently updated" -> {
+                    fun activity(row: ListRow): Long = row.partId?.let { id -> vm.parts.firstOrNull { it.id == id }?.activityAt }
+                        ?: vm.savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.activityAt ?: 0L
+                    activity(a).compareTo(activity(b))
+                }
                 "Part number" -> PartsLogic.naturalOrder.compare(a.partNumber, b.partNumber)
                 else -> PartsLogic.naturalOrder.compare(a.location, b.location)
             }
@@ -158,7 +163,10 @@ fun MainScreen(
         }
         baseRows.sortedWith(comparator)
     }
-    val sections = remember(rows) { rows.groupBy { PartsLogic.sectionKeyOf(it.location) } }
+    val sections = remember(rows, sortMode) {
+        if (sortMode == "Recently updated") mapOf("RECENTLY UPDATED" to rows.filterNot { it.isEmpty })
+        else rows.groupBy { PartsLogic.sectionKeyOf(it.location) }
+    }
     val dupCount = remember(vm.parts, vm.ignoredDups) {
         PartsLogic.findDuplicates(vm.parts, vm.ignoredDups).size
     }
@@ -180,6 +188,7 @@ fun MainScreen(
     val countLabel = when {
         rows.isEmpty() -> ""
         grouped -> "${rows.size} location${if (rows.size == 1) "" else "s"} · ${vm.parts.size} part${if (vm.parts.size == 1) "" else "s"}"
+        sortMode == "Recently updated" -> "${rows.size} recently saved or edited entries"
         else -> "${rows.size} of ${vm.parts.size} shown"
     }
 
@@ -306,6 +315,20 @@ fun MainScreen(
                 )
             }
 
+            if (!searching) {
+                item(key = "sort-controls") {
+                    Box(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 8.dp)) {
+                        Box {
+                            Text("Sort: $sortMode  ▾", Modifier.clip(PillShape).clickable { sortMenu = true }.background(c.surface2).padding(horizontal = 14.dp, vertical = 10.dp), color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                listOf("Location", "Part number", "Name", "Import time", "Recently updated").forEach { option ->
+                                    DropdownMenuItem(text = { Text(if (option == "Import time") "Recently saved" else option) }, onClick = { sortMode = option; ascending = option != "Recently updated"; sortMenu = false })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             item(key = "thead") { TableHeader(tableScrollState) }
 
             if (sections.isEmpty()) {
@@ -332,7 +355,7 @@ fun MainScreen(
                         row = r,
                         model = if (r.isEmpty) "" else PartsLogic.modelFor(r.partNumber, vm.modelCodes),
                         savedParts = vm.savedParts,
-                        showBadge = grouped,
+                        showBadge = grouped && sortMode != "Recently updated",
                         showDivider = index != sectionRows.lastIndex,
                         tableScrollState = tableScrollState,
                         onClick = { if (r.partNumber.isNotBlank()) onEditPart(r.partNumber) else if (r.location.isNotBlank()) vm.openLocSheet(r.location) }

@@ -10,8 +10,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -26,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+
+private data class PendingDatabaseEdit(val oldPartNumber: String, val newPartNumber: String, val name: String, val price: String, val model: String, val variant: String, val changes: List<Pair<String, String>>, val location: String, val existingPartNumber: String)
 
 @Composable
 fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
@@ -318,6 +322,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     }
                     var editError by remember(part.partNumber) { mutableStateOf("") }
                     var isEditing by remember(part.partNumber, vm.databaseEditTarget) { mutableStateOf(part.partNumber.equals(vm.databaseEditTarget, true)) }
+                    var pendingEdit by remember(part.partNumber) { mutableStateOf<PendingDatabaseEdit?>(null) }
 
                     Column(
                         Modifier
@@ -394,18 +399,17 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         height = 52.dp,
                                         fontSize = 15.sp,
                                         background = c.surface2,
-                                        forceUppercase = false,
                                         readOnly = !isEditing
                                     )
                                 }
 
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("VEHICLE MODEL", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                    PillField(value = model, onValueChange = { model = it }, placeholder = "Model", modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false, readOnly = !isEditing)
+                                    PillField(value = model, onValueChange = { model = it }, placeholder = "Model", modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp, background = c.surface2, readOnly = !isEditing)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("VARIANT / TRIM", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                    PillField(value = variant, onValueChange = { variant = it }, placeholder = "Variant", modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp, background = c.surface2, forceUppercase = false, readOnly = !isEditing)
+                                    PillField(value = variant, onValueChange = { variant = it }, placeholder = "Variant", modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp, background = c.surface2, readOnly = !isEditing)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("PRICE", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -429,7 +433,6 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         fontSize = 15.sp,
                                         background = c.surface2,
                                         fontWeight = FontWeight.Normal,
-                                        forceUppercase = false,
                                         readOnly = !isEditing
                                     )
                                 }
@@ -479,26 +482,23 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                                 editError = "Keep the same number of locations, separated by ·. Edit each location in place."
                                             } else if (newLocations.distinctBy { it.lowercase() }.size != newLocations.size) {
                                                 editError = "Each location must be unique."
-                                            } else if (!vm.updateDatabasePart(part.partNumber, pn, name, price, model, variant)) {
-                                                editError = "Could not save. Check the part number is valid and not already in use."
                                             } else {
-                                                partRows.forEach { row ->
-                                                    val oldLocationIndex = locationValues.indexOfFirst {
-                                                        it.equals(row.location, true)
+                                                val changes = locationValues.zip(newLocations)
+                                                val result = vm.updateDatabasePartWithLocations(part.partNumber, pn, name, price, model, variant, changes)
+                                                when {
+                                                    result.saved -> {
+                                                        editError = ""
+                                                        Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
+                                                        isEditing = false
+                                                        expanded = false
+                                                        vm.databaseEditTarget = null
                                                     }
-                                                    if (oldLocationIndex >= 0) {
-                                                        if (!vm.updatePart(row.id, pn, newLocations[oldLocationIndex], row.variant)) {
-                                                            editError = "A location is restricted to a different part number."
-                                                            return@forEach
-                                                        }
-                                                    }
+                                                    result.conflictLocation.isNotBlank() -> pendingEdit = PendingDatabaseEdit(
+                                                        part.partNumber, pn, name, price, model, variant, changes,
+                                                        result.conflictLocation, result.existingPartNumber
+                                                    )
+                                                    else -> editError = result.error.ifBlank { "Could not save these changes." }
                                                 }
-                                                if (editError.isNotBlank()) return@PillButton
-                                                editError = ""
-                                                Toast.makeText(context, "Changes saved.", Toast.LENGTH_SHORT).show()
-                                                isEditing = false
-                                                expanded = false
-                                                vm.databaseEditTarget = null
                                             }
                                         },
                                         height = 44.dp,
@@ -527,6 +527,30 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                 }
                             }
                         }
+                    }
+                    pendingEdit?.let { pending ->
+                        AlertDialog(
+                            onDismissRequest = { pendingEdit = null },
+                            title = { Text("Replace the part in this location?") },
+                            text = { Text("${pending.location} already contains ${pending.existingPartNumber}. Replace it with ${pending.newPartNumber}? The existing assignment will be removed.") },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val result = vm.updateDatabasePartWithLocations(
+                                        pending.oldPartNumber, pending.newPartNumber, pending.name,
+                                        pending.price, pending.model, pending.variant, pending.changes,
+                                        replaceRestrictedConflict = true
+                                    )
+                                    pendingEdit = null
+                                    if (result.saved) {
+                                        Toast.makeText(context, "Changes saved. Existing assignment replaced.", Toast.LENGTH_SHORT).show()
+                                        isEditing = false
+                                        expanded = false
+                                        vm.databaseEditTarget = null
+                                    } else editError = result.error.ifBlank { "The location changed. Review the entry and try again." }
+                                }) { Text("Replace") }
+                            },
+                            dismissButton = { TextButton(onClick = { pendingEdit = null }) { Text("Cancel") } }
+                        )
                     }
                 }
             }

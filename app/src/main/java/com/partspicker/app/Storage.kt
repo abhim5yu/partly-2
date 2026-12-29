@@ -61,7 +61,9 @@ class Storage(context: Context) {
             it.getString("id"),
             it.getString("partNumber"),
             it.getString("location"),
-            it.optString("variant", "")
+            it.optString("variant", ""),
+            it.optLong("addedAt", 0L),
+            it.optLong("editedAt", 0L)
         )
     }
 
@@ -71,6 +73,8 @@ class Storage(context: Context) {
             .put("partNumber", it.partNumber)
             .put("location", it.location)
             .put("variant", it.variant)
+            .put("addedAt", it.addedAt)
+            .put("editedAt", it.editedAt)
     })
 
     fun loadLocations(): List<LocationItem>? = readArray(KEY_LOCATIONS) {

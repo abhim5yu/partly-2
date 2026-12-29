@@ -254,27 +254,51 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         return first.takeIf { isPlausiblePartNumber(it) }.orEmpty()
     }
 
-    fun updateDatabasePart(oldPartNumber: String, newPartNumber: String, name: String, price: String = "", model: String = "", variant: String = ""): Boolean {
+    fun updateDatabasePartWithLocations(
+        oldPartNumber: String, newPartNumber: String, name: String, price: String,
+        model: String, variant: String, locationChanges: List<Pair<String, String>>,
+        replaceRestrictedConflict: Boolean = false
+    ): DatabaseEditResult {
         val oldKey = partKey(oldPartNumber)
-        val pn = newPartNumber.trim()
-        if (pn.isEmpty()) return false
+        val pn = newPartNumber.trim().uppercase()
         val newKey = partKey(pn)
-        if (savedParts.any { partKey(it.partNumber) == newKey && partKey(it.partNumber) != oldKey }) return false
-        val affectedIds = parts.filter { partKey(it.partNumber) == oldKey }.map { it.id }.toSet()
-        val restrictedConflict = parts.any { existing ->
-            existing.id !in affectedIds &&
-                locations.firstOrNull { locationKey(it.value) == locationKey(existing.location) }?.singlePartOnly == true &&
-                partKey(existing.partNumber) != newKey &&
-                parts.any { it.id in affectedIds && locationKey(it.location) == locationKey(existing.location) }
+        if (!isPlausiblePartNumber(pn)) return DatabaseEditResult(error = "Enter a valid part number.")
+        if (savedParts.none { partKey(it.partNumber) == oldKey }) return DatabaseEditResult(error = "Saved part was not found.")
+        if (savedParts.any { partKey(it.partNumber) == newKey && partKey(it.partNumber) != oldKey }) return DatabaseEditResult(error = "That part number is already in the database.")
+        val targets = parts.filter { partKey(it.partNumber) == oldKey }
+        val targetIds = targets.map { it.id }.toSet()
+        val locationMap = locationChanges.associate { locationKey(it.first) to it.second.trim().uppercase() }
+        if (locationMap.values.any { it.isBlank() } || locationMap.values.map { locationKey(it) }.distinct().size != locationMap.size) {
+            return DatabaseEditResult(error = "Each location must be valid and unique.")
         }
-        if (restrictedConflict) return false
+        val proposed = targets.map { row -> row to (locationMap[locationKey(row.location)] ?: row.location) }
+        val restrictedConflicts = proposed.mapNotNull { (_, target) ->
+            val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(target) }?.singlePartOnly == true
+            if (!restricted) null else parts.firstOrNull { existing ->
+                existing.id !in targetIds && locationKey(existing.location) == locationKey(target) && partKey(existing.partNumber) != newKey
+            }?.let { target to it.partNumber }
+        }
+        if (restrictedConflicts.isNotEmpty() && !replaceRestrictedConflict) {
+            val (loc, existing) = restrictedConflicts.first()
+            return DatabaseEditResult(conflictLocation = loc, existingPartNumber = existing)
+        }
         val now = System.currentTimeMillis()
-        if (savedParts.none { partKey(it.partNumber) == oldKey }) return false
-        savedParts = savedParts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn, name = name.trim(), price = price.trim(), model = model.trim(), variant = variant.trim(), editedAt = now) else it }
-        parts = parts.map { if (partKey(it.partNumber) == oldKey) it.copy(partNumber = pn) else it }
+        val replaced = if (replaceRestrictedConflict) restrictedConflicts.map { locationKey(it.first) }.toSet() else emptySet()
+        parts = parts.filterNot { it.id !in targetIds && locationKey(it.location) in replaced }.map { row ->
+            if (row.id in targetIds) row.copy(
+                partNumber = pn, location = locationMap[locationKey(row.location)] ?: row.location,
+                variant = variant.trim(), editedAt = now
+            ) else row
+        }
+        savedParts = savedParts.map { saved ->
+            if (partKey(saved.partNumber) == oldKey) saved.copy(
+                partNumber = pn, name = name.trim(), price = price.trim(),
+                model = model.trim(), variant = variant.trim(), editedAt = now
+            ) else saved
+        }
         storage.saveSavedParts(savedParts)
         storage.saveParts(parts)
-        return true
+        return DatabaseEditResult(saved = true)
     }
 
     fun buildAiLookupPrompt(batchSize: Int = 50): String {
@@ -510,7 +534,7 @@ ${org.json.JSONArray(numbers).toString(2)}"""
             return
         }
         pendingConflict = null
-        parts = parts.map { if (it.id == conflicting.id) it.copy(partNumber = p.partNumber) else it }
+        parts = parts.map { if (it.id == conflicting.id) it.copy(partNumber = p.partNumber, editedAt = System.currentTimeMillis()) else it }
         storage.saveParts(parts)
         upsertDatabasePart(p.partNumber, markUsed = true)
         formError = ""
@@ -576,7 +600,7 @@ ${org.json.JSONArray(numbers).toString(2)}"""
             it.id != id && locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn)
         }
         if (restricted && conflict != null) return false
-        parts = parts.map { if (it.id == id) it.copy(partNumber = pn, location = loc, variant = variant.trim()) else it }
+        parts = parts.map { if (it.id == id) it.copy(partNumber = pn, location = loc, variant = variant.trim(), editedAt = System.currentTimeMillis()) else it }
         storage.saveParts(parts)
         upsertDatabasePart(pn, markUsed = true)
         editingPartId = null

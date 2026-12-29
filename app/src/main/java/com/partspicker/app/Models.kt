@@ -2,7 +2,9 @@ package com.partspicker.app
 
 import androidx.compose.runtime.Immutable
 
-data class Part(val id: String, val partNumber: String, val location: String, val variant: String = "")
+data class Part(val id: String, val partNumber: String, val location: String, val variant: String = "", val addedAt: Long = System.currentTimeMillis(), val editedAt: Long = 0L) { val activityAt: Long get() = maxOf(addedAt, editedAt) }
+
+data class DatabaseEditResult(val saved: Boolean = false, val conflictLocation: String = "", val existingPartNumber: String = "", val error: String = "")
 
 /** A canonical part-number record shared by Database and every location entry. */
 data class SavedPart(
