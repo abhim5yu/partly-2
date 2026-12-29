@@ -153,6 +153,21 @@ class PartsLogicTest {
     }
 
     @Test
+    fun canonicalDuplicateKeysIgnoreCaseAndWhitespaceButPreservePunctuation() {
+        assertEquals(PartsLogic.partKey(" pn - 1 "), PartsLogic.partKey("PN-1"))
+        assertTrue(PartsLogic.partKey("PN-1") != PartsLogic.partKey("PN1"))
+        assertEquals(PartsLogic.locationKey(" 13a 01 "), PartsLogic.locationKey("13A01"))
+    }
+
+    @Test
+    fun assignmentDuplicateDetectionUsesCanonicalPartAndLocationKeys() {
+        val parts = listOf(Part("1", "PN-1", "13A01"), Part("2", " pn-1 ", "13a 01"))
+        assertTrue(PartsLogic.hasDuplicateAssignments(parts))
+        assertTrue(PartsLogic.hasAssignment(parts, "Pn-1", "13A 01"))
+        assertFalse(PartsLogic.hasAssignment(parts, "PN-1", "13A01", setOf("1", "2")))
+    }
+
+    @Test
     fun duplicateDetectionHonorsIgnoredPartNumbers() {
         val parts = listOf(
             Part("1", "PN-1", "13A01"),

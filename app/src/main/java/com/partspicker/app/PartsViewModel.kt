@@ -149,24 +149,33 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Canonical part database ----------------
 
-    private fun partKey(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
-    private fun locationKey(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
+    private fun partKey(value: String) = PartsLogic.partKey(value)
+    private fun locationKey(value: String) = PartsLogic.locationKey(value)
 
     private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false) {
         val pn = partNumber.trim()
         if (pn.isEmpty()) return
         val key = partKey(pn)
         val now = System.currentTimeMillis()
-        val existing = savedParts.firstOrNull { partKey(it.partNumber) == key }
-        savedParts = if (existing == null) {
-            savedParts + SavedPart(pn, rawBarcodeValue = rawBarcodeValue, addedAt = now,
+        val matching = savedParts.filter { partKey(it.partNumber) == key }
+        val existing = matching.firstOrNull()
+        if (existing == null) {
+            savedParts = savedParts + SavedPart(pn, rawBarcodeValue = rawBarcodeValue, addedAt = now,
                 lastUsedAt = if (markUsed) now else 0L, usageCount = if (markUsed) 1 else 0)
-        } else savedParts.map { item ->
-            if (partKey(item.partNumber) == key) item.copy(
-                rawBarcodeValue = rawBarcodeValue.ifBlank { item.rawBarcodeValue },
-                lastUsedAt = if (markUsed) now else item.lastUsedAt,
-                usageCount = if (markUsed) item.usageCount + 1 else item.usageCount
-            ) else item
+        } else {
+            // Collapse legacy canonical duplicates without losing populated fields or usage history.
+            val merged = matching.drop(1).fold(existing) { kept, duplicate -> kept.copy(
+                name = kept.name.ifBlank { duplicate.name }, price = kept.price.ifBlank { duplicate.price },
+                model = kept.model.ifBlank { duplicate.model }, variant = kept.variant.ifBlank { duplicate.variant },
+                rawBarcodeValue = kept.rawBarcodeValue.ifBlank { duplicate.rawBarcodeValue },
+                addedAt = minOf(kept.addedAt, duplicate.addedAt), editedAt = maxOf(kept.editedAt, duplicate.editedAt),
+                lastUsedAt = maxOf(kept.lastUsedAt, duplicate.lastUsedAt), usageCount = kept.usageCount + duplicate.usageCount
+            ) }
+            savedParts = savedParts.filterNot { partKey(it.partNumber) == key } + merged.copy(
+                partNumber = existing.partNumber, rawBarcodeValue = rawBarcodeValue.ifBlank { merged.rawBarcodeValue },
+                lastUsedAt = if (markUsed) now else merged.lastUsedAt,
+                usageCount = merged.usageCount + if (markUsed) 1 else 0
+            )
         }
         storage.saveSavedParts(savedParts)
     }
@@ -271,12 +280,22 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (locationMap.values.any { it.isBlank() } || locationMap.values.map { locationKey(it) }.distinct().size != locationMap.size) {
             return DatabaseEditResult(error = "Each location must be valid and unique.")
         }
-        val proposed = targets.map { row -> row to (locationMap[locationKey(row.location)] ?: row.location) }
-        val restrictedConflicts = proposed.mapNotNull { (_, target) ->
-            val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(target) }?.singlePartOnly == true
-            if (!restricted) null else parts.firstOrNull { existing ->
-                existing.id !in targetIds && locationKey(existing.location) == locationKey(target) && partKey(existing.partNumber) != newKey
-            }?.let { target to it.partNumber }
+        val proposed = targets.map { row -> row.copy(
+            partNumber = pn, location = locationMap[locationKey(row.location)] ?: row.location,
+            variant = variant.trim()
+        ) }
+        if (PartsLogic.hasDuplicateAssignments(proposed)) {
+            return DatabaseEditResult(error = "These changes would create duplicate part entries in the same location.")
+        }
+        val unaffected = parts.filterNot { it.id in targetIds }
+        if (proposed.any { PartsLogic.hasAssignment(unaffected, it.partNumber, it.location) }) {
+            return DatabaseEditResult(error = "This part number already exists in one of these locations.")
+        }
+        val restrictedConflicts = proposed.mapNotNull { target ->
+            val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(target.location) }?.singlePartOnly == true
+            if (!restricted) null else unaffected.firstOrNull {
+                locationKey(it.location) == locationKey(target.location) && partKey(it.partNumber) != newKey
+            }?.let { target.location to it.partNumber }
         }
         if (restrictedConflicts.isNotEmpty() && !replaceRestrictedConflict) {
             val (loc, existing) = restrictedConflicts.first()
@@ -284,12 +303,8 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         }
         val now = System.currentTimeMillis()
         val replaced = if (replaceRestrictedConflict) restrictedConflicts.map { locationKey(it.first) }.toSet() else emptySet()
-        parts = parts.filterNot { it.id !in targetIds && locationKey(it.location) in replaced }.map { row ->
-            if (row.id in targetIds) row.copy(
-                partNumber = pn, location = locationMap[locationKey(row.location)] ?: row.location,
-                variant = variant.trim(), editedAt = now
-            ) else row
-        }
+        parts = unaffected.filterNot { replaced.contains(locationKey(it.location)) } +
+            proposed.map { it.copy(editedAt = now) }
         savedParts = savedParts.map { saved ->
             if (partKey(saved.partNumber) == oldKey) saved.copy(
                 partNumber = pn, name = name.trim(), price = price.trim(),
@@ -528,13 +543,24 @@ ${org.json.JSONArray(numbers).toString(2)}"""
             formError = "This location has changed. Check the entry and try again."
             return
         }
+        if (PartsLogic.hasAssignment(parts, p.partNumber, p.location)) {
+            pendingConflict = null
+            formError = "This part number is already in this location."
+            return
+        }
         if (p.isRestricted && existing.any { partKey(it.partNumber) != partKey(conflicting.partNumber) }) {
             pendingConflict = null
             formError = "This location contains multiple part numbers. Resolve that conflict before replacing."
             return
         }
         pendingConflict = null
-        parts = parts.map { if (it.id == conflicting.id) it.copy(partNumber = p.partNumber, editedAt = System.currentTimeMillis()) else it }
+        val conflictingKey = partKey(conflicting.partNumber)
+        val now = System.currentTimeMillis()
+        parts = parts.map { row ->
+            if (locationKey(row.location) == locationKey(p.location) && partKey(row.partNumber) == conflictingKey) {
+                row.copy(partNumber = p.partNumber, editedAt = now)
+            } else row
+        }
         storage.saveParts(parts)
         upsertDatabasePart(p.partNumber, markUsed = true)
         formError = ""
@@ -592,10 +618,7 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         val loc = location.trim()
         if (pn.isEmpty() || loc.isEmpty()) return false
         val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(loc) }?.singlePartOnly == true
-        val duplicateAssignment = parts.any {
-            it.id != id && locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) == partKey(pn)
-        }
-        if (duplicateAssignment) return false
+        if (PartsLogic.hasAssignment(parts, pn, loc, setOf(id))) return false
         val conflict = parts.firstOrNull {
             it.id != id && locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn)
         }
@@ -621,16 +644,29 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         variant: String
     ): Boolean {
         val oldKey = partKey(oldPartNumber)
-        val newPn = newPartNumber.trim()
+        val newPn = newPartNumber.trim().uppercase()
         val newKey = partKey(newPn)
-        val newLoc = location.trim()
-        if (newPn.isBlank() || newLoc.isBlank()) return false
+        val newLoc = location.trim().uppercase()
+        if (!isPlausiblePartNumber(newPn) || newLoc.isBlank()) return false
         if (savedParts.any { partKey(it.partNumber) == newKey && partKey(it.partNumber) != oldKey }) return false
         val target = parts.firstOrNull { it.id == id } ?: return false
         if (partKey(target.partNumber) != oldKey) return false
-        if (parts.any { it.id != id && partKey(it.partNumber) == newKey && locationKey(it.location) == locationKey(newLoc) }) return false
-        val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(newLoc) }?.singlePartOnly == true
-        if (restricted && parts.any { it.id != id && locationKey(it.location) == locationKey(newLoc) && partKey(it.partNumber) != newKey }) return false
+
+        // Renaming a canonical part also renames its other location assignments.
+        // Validate the complete resulting set, not only the row currently being edited.
+        val affectedIds = parts.filter { partKey(it.partNumber) == oldKey }.map { it.id }.toSet()
+        val proposed = parts.filter { it.id in affectedIds }.map { row ->
+            if (row.id == id) row.copy(partNumber = newPn, location = newLoc)
+            else row.copy(partNumber = newPn)
+        }
+        val unaffected = parts.filterNot { it.id in affectedIds }
+        if (PartsLogic.hasDuplicateAssignments(proposed) ||
+            proposed.any { PartsLogic.hasAssignment(unaffected, it.partNumber, it.location) }) return false
+        if (proposed.any { row ->
+                locations.firstOrNull { locationKey(it.value) == locationKey(row.location) }?.singlePartOnly == true &&
+                    PartsLogic.hasLocationPartConflict(unaffected, row.partNumber, row.location)
+            }) return false
+
         val now = System.currentTimeMillis()
         savedParts = savedParts.map {
             if (partKey(it.partNumber) == oldKey) it.copy(
@@ -638,11 +674,9 @@ ${org.json.JSONArray(numbers).toString(2)}"""
                 model = model.trim(), variant = variant.trim(), editedAt = now
             ) else it
         }
-        parts = parts.map {
-            if (it.id == id) it.copy(partNumber = newPn, location = newLoc, variant = variant.trim())
-            else if (partKey(it.partNumber) == oldKey) it.copy(partNumber = newPn)
-            else it
-        }
+        parts = parts.map { row -> proposed.firstOrNull { it.id == row.id }?.copy(
+            variant = variant.trim(), editedAt = now
+        ) ?: row }
         storage.saveSavedParts(savedParts)
         storage.saveParts(parts)
         locSheetKey = newLoc.lowercase()

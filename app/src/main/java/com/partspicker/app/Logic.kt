@@ -12,6 +12,27 @@ object PartsLogic {
 
     fun makeId(): String = UUID.randomUUID().toString().replace("-", "").take(14)
 
+    /** One identity rule for part numbers and location codes across inventory paths. */
+    fun canonicalKey(value: String): String = value.trim().uppercase().replace(Regex("\\s+"), "")
+    fun partKey(value: String): String = canonicalKey(value)
+    fun locationKey(value: String): String = canonicalKey(value)
+
+    fun hasAssignment(parts: List<Part>, partNumber: String, location: String, excludingIds: Set<String> = emptySet()): Boolean {
+        val pnKey = partKey(partNumber)
+        val locKey = locationKey(location)
+        return parts.any { it.id !in excludingIds && partKey(it.partNumber) == pnKey && locationKey(it.location) == locKey }
+    }
+
+    fun hasDuplicateAssignments(parts: List<Part>): Boolean = parts
+        .groupingBy { partKey(it.partNumber) to locationKey(it.location) }
+        .eachCount().values.any { it > 1 }
+
+    fun hasLocationPartConflict(parts: List<Part>, partNumber: String, location: String, excludingIds: Set<String> = emptySet()): Boolean {
+        val pnKey = partKey(partNumber)
+        val locKey = locationKey(location)
+        return parts.any { it.id !in excludingIds && locationKey(it.location) == locKey && partKey(it.partNumber) != pnKey }
+    }
+
     private fun incrementTrailingNumber(prefix: String, numStr: String): String {
         val width = numStr.length
         val next = (BigInteger(numStr) + BigInteger.ONE).toString().padStart(width, '0')
@@ -326,10 +347,11 @@ object PartsLogic {
         ignored: List<String>,
         includeIgnored: Boolean = false
     ): List<DuplicateGroup> {
-        return parts.groupBy { it.partNumber.lowercase() }
+        val ignoredKeys = ignored.map { partKey(it) }.toSet()
+        return parts.groupBy { partKey(it.partNumber) }
             .mapNotNull { (key, entries) ->
-                val locs = entries.distinctBy { it.location.lowercase() }.map { it.location }
-                if (locs.size > 1 && (includeIgnored || key !in ignored)) {
+                val locs = entries.distinctBy { locationKey(it.location) }.map { it.location }
+                if (locs.size > 1 && (includeIgnored || key !in ignoredKeys)) {
                     DuplicateGroup(entries.first().partNumber, locs)
                 } else null
             }
