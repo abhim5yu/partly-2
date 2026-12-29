@@ -83,7 +83,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 "Database",
                 Modifier.weight(1f),
                 color = c.text,
-                fontSize = 28.sp,
+                fontSize = 25.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.8).sp
             )
@@ -108,8 +108,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .fillMaxWidth()
                 .lift(PillShape, 3.dp),
-            height = 58.dp,
-            fontSize = 16.sp,
+            height = 52.dp,
+            fontSize = 15.sp,
             background = c.surface,
             forceUppercase = false,
             leading = {
@@ -176,9 +176,9 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     onValueChange = { vm.onDatabasePartInputChanged(it) },
                     placeholder = "Part number",
                     modifier = Modifier.weight(1f),
-                    height = 58.dp,
+                    height = 52.dp,
                     mono = true,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 PillButton(

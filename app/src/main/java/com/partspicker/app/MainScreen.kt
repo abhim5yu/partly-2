@@ -251,8 +251,8 @@ fun MainScreen(
                         Text(
                             "Parts Picker",
                             color = c.text,
-                            fontSize = 44.sp,
-                            lineHeight = 44.sp,
+                            fontSize = 38.sp,
+                            lineHeight = 40.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-2).sp
                         )
@@ -274,8 +274,8 @@ fun MainScreen(
                         onValueChange = { vm.searchQuery = it },
                         placeholder = "Search part number or location",
                         modifier = Modifier.fillMaxWidth().lift(PillShape, 3.dp),
-                        height = 58.dp,
-                        fontSize = 17.sp,
+                        height = 52.dp,
+                        fontSize = 16.sp,
                         background = c.surface,
                         leading = {
                             Icon(Icons.Filled.Search, null, tint = c.muted, modifier = Modifier.size(22.dp))
@@ -499,7 +499,7 @@ private fun Bento(parts: Int, locations: Int, models: Int, onParts: () -> Unit, 
         // Was 172.dp — too short for the two stacked small tiles once a number (34sp) and
         // its label (12sp) are both on screen, so the label got clipped by the tile's own
         // rounded-corner clip (only a sliver of its letters showed). This leaves real room.
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp).height(196.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp).height(176.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(
@@ -517,8 +517,8 @@ private fun Bento(parts: Int, locations: Int, models: Int, onParts: () -> Unit, 
             Text(
                 parts.toString(),
                 color = c.onInk,
-                fontSize = 84.sp,
-                lineHeight = 84.sp,
+                fontSize = 72.sp,
+                lineHeight = 74.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-5).sp,
                 maxLines = 1
@@ -544,7 +544,7 @@ private fun SmallTile(num: String, label: String, bg: androidx.compose.ui.graphi
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(num, color = c.text, fontSize = 32.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1)
+        Text(num, color = c.text, fontSize = 28.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1)
         Text(label, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -588,8 +588,8 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                 .lift(RadiusXl)
                 .clip(RadiusXl)
                 .background(c.surface)
-                .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SectionLabel("New entry", Modifier.padding(horizontal = 4.dp))
 
@@ -616,9 +616,9 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                     },
                     placeholder = "Part number",
                     modifier = Modifier.weight(1f),
-                    height = 58.dp,
+                    height = 52.dp,
                     mono = true,
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     imeAction = if (vm.locationInput.isNotBlank()) ImeAction.Done else ImeAction.Next,
                     onImeAction = {
@@ -788,7 +788,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private val TABLE_WIDTH = 982.dp
+private val TABLE_WIDTH = 850.dp
 
 @Composable
 private fun TableHeader(scrollState: ScrollState) {
@@ -805,11 +805,11 @@ private fun TableHeader(scrollState: ScrollState) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SectionLabel("Part number", Modifier.width(190.dp).padding(horizontal = 12.dp))
-                SectionLabel("Location", Modifier.width(140.dp))
-                SectionLabel("Part name", Modifier.width(250.dp).padding(horizontal = 8.dp))
+                SectionLabel("Part number", Modifier.width(160.dp).padding(horizontal = 10.dp))
+                SectionLabel("Location", Modifier.width(120.dp))
+                SectionLabel("Part name", Modifier.width(210.dp).padding(horizontal = 6.dp))
                 SectionLabel("Model", Modifier.width(250.dp).padding(horizontal = 8.dp))
-                SectionLabel("Price", Modifier.width(120.dp).padding(horizontal = 8.dp))
+                SectionLabel("Price", Modifier.width(100.dp).padding(horizontal = 6.dp))
             }
             HorizontalDivider(color = c.line)
         }
@@ -840,7 +840,7 @@ private fun PartRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
-                    Modifier.width(190.dp).padding(horizontal = 12.dp),
+                    Modifier.width(160.dp).padding(horizontal = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     if (row.isEmpty) {
@@ -881,7 +881,7 @@ private fun PartRow(
                 }
                 Text(
                     row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
-                    Modifier.width(140.dp),
+                    Modifier.width(120.dp),
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
@@ -894,7 +894,7 @@ private fun PartRow(
                     ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
                 Text(
                     (partName ?: "—").replace("\n", " ").replace("\r", " ").trim(),
-                    Modifier.width(250.dp).padding(horizontal = 8.dp),
+                    Modifier.width(210.dp).padding(horizontal = 6.dp),
                     color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
@@ -921,7 +921,7 @@ private fun PartRow(
                 val price = if (row.isEmpty) "" else savedDetail?.price.orEmpty()
                 Text(
                     price.ifBlank { "—" },
-                    Modifier.width(120.dp).padding(horizontal = 8.dp),
+                    Modifier.width(100.dp).padding(horizontal = 6.dp),
                     color = c.muted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,

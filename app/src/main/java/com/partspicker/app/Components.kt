@@ -60,9 +60,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 val PillShape = RoundedCornerShape(50)
-val RadiusS = RoundedCornerShape(14.dp)
-val Radius = RoundedCornerShape(22.dp)
-val RadiusXl = RoundedCornerShape(32.dp)
+val RadiusS = RoundedCornerShape(12.dp)
+val Radius = RoundedCornerShape(18.dp)
+val RadiusXl = RoundedCornerShape(24.dp)
 
 fun Modifier.lift(shape: Shape, elevation: Dp = 4.dp): Modifier =
     this.shadow(
