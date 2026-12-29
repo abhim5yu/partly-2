@@ -87,6 +87,10 @@ Every push to `main` runs the Android verification workflow, including unit test
 - [Release workflow](https://github.com/abhim5yu/partly-2/actions/workflows/release.yml)
 - [All releases](https://github.com/abhim5yu/partly-2/releases)
 
+## Acknowledgements
+
+Parts Picker was developed by its repository owner, with AI assistance from **ChatGPT (OpenAI)** for code review, documentation and selected implementation work. Final decisions, testing and releases remain the responsibility of the maintainer.
+
 ## Contributing
 
 Bug reports and focused feature proposals are welcome. Please include reproducible steps, expected behaviour and screenshots where relevant.
