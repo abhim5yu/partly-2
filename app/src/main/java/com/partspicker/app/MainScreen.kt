@@ -142,9 +142,10 @@ fun MainScreen(
     var sortMenu by remember { mutableStateOf(false) }
     val (inventoryRows, grouped) = remember(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) }
     val query = vm.searchQuery.trim()
-    val baseRows = inventoryRows + vm.savedParts.filterNot { saved -> vm.parts.any { it.partNumber.equals(saved.partNumber, true) } }
+    val baseRows = (inventoryRows + vm.savedParts.filterNot { saved -> vm.parts.any { it.partNumber.equals(saved.partNumber, true) } }
         .filter { saved -> query.isBlank() || saved.partNumber.contains(query, true) || saved.name.contains(query, true) || saved.model.contains(query, true) || saved.variant.contains(query, true) || saved.price.contains(query, true) }
-        .map { saved -> ListRow(null, saved.partNumber, "", "", 0, false) }
+        .map { saved -> ListRow(null, saved.partNumber, "", "", 0, false) })
+        .filter { row -> row.isEmpty || row.location.isNotBlank() }
     val rows = remember(baseRows, vm.savedParts, sortMode, ascending) {
         val comparator = Comparator<ListRow> { a, b ->
             val result = when (sortMode) {
@@ -764,16 +765,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
     }
 }
 
-private val TABLE_WIDTH = 922.dp
-
-/**
- * Add invisible break opportunities inside unusually long identifiers so a single
- * unbroken token cannot spill across a table cell.
- */
-private fun wrapLongCellTokens(value: String): String =
-    Regex("\\S{7,}").replace(value) { match ->
-        match.value.chunked(6).joinToString("\u200B")
-    }
+private val TABLE_WIDTH = 982.dp
 
 @Composable
 private fun TableHeader(scrollState: ScrollState) {
@@ -791,7 +783,7 @@ private fun TableHeader(scrollState: ScrollState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SectionLabel("Part number", Modifier.width(190.dp).padding(horizontal = 12.dp))
-                SectionLabel("Location", Modifier.width(80.dp))
+                SectionLabel("Location", Modifier.width(140.dp))
                 SectionLabel("Part name", Modifier.width(250.dp).padding(horizontal = 8.dp))
                 SectionLabel("Model", Modifier.width(250.dp).padding(horizontal = 8.dp))
                 SectionLabel("Price", Modifier.width(120.dp).padding(horizontal = 8.dp))
@@ -865,8 +857,8 @@ private fun PartRow(
                     }
                 }
                 Text(
-                    wrapLongCellTokens(row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" }),
-                    Modifier.width(80.dp),
+                    row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
+                    Modifier.width(140.dp),
                     color = c.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
@@ -878,7 +870,7 @@ private fun PartRow(
                 val partName = savedDetail?.name?.takeIf { it.isNotBlank() }
                     ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
                 Text(
-                    wrapLongCellTokens((partName ?: "—").replace("\n", " ").replace("\r", " ").trim()),
+                    (partName ?: "—").replace("\n", " ").replace("\r", " ").trim(),
                     Modifier.width(250.dp).padding(horizontal = 8.dp),
                     color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
                     fontWeight = FontWeight.Medium,
@@ -893,7 +885,7 @@ private fun PartRow(
                     savedDetail?.variant?.ifBlank { row.variant }.orEmpty()
                 ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "—" }
                 Text(
-                    wrapLongCellTokens(modelAndVariant.replace("\n", " ").replace("\r", " ").trim()),
+                    modelAndVariant.replace("\n", " ").replace("\r", " ").trim(),
                     Modifier.width(250.dp).padding(horizontal = 8.dp),
                     color = c.muted,
                     fontSize = 12.sp,
