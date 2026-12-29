@@ -38,10 +38,6 @@ Parts Picker keeps the relationship between a part and its physical storage loca
 
 For an existing installation, install a release signed with the same signing key. Keep a backup before changing devices or reinstalling.
 
-## Screenshots
-
-Screenshots will be added after capturing current builds on-device. No mockups are presented as real app screens.
-
 ## Build from source
 
 **Requirements**
