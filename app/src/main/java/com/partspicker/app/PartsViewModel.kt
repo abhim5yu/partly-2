@@ -371,17 +371,19 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         }
         formError = ""
 
+        if (parts.any { partKey(it.partNumber) == partKey(pn) && locationKey(it.location) == locationKey(loc) }) {
+            formError = "This part number is already in this location."
+            return
+        }
+
         val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(loc) }?.singlePartOnly == true
         val occupant = parts.firstOrNull {
             locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn)
         }
+        // A one-part location must offer replacement confirmation even when the
+        // location field is locked. Never silently reject or bypass this conflict.
         if (restricted && occupant != null) {
-            formError = "This location is restricted to one part number (${occupant.partNumber})."
-            return
-        }
-
-        if (parts.any { partKey(it.partNumber) == partKey(pn) && locationKey(it.location) == locationKey(loc) }) {
-            formError = "This part number is already in this location."
+            pendingConflict = PendingConflict(pn, loc, occupant.partNumber, isRestricted = true)
             return
         }
 
@@ -405,11 +407,11 @@ ${org.json.JSONArray(numbers).toString(2)}"""
             return
         }
         val existing = parts.firstOrNull { locationKey(it.location) == locationKey(loc) && partKey(it.partNumber) != partKey(pn) }
-        // When the location is locked, the user is deliberately adding several parts
-        // to the same location in a row — skip the "already has a part here" prompt
-        // and just add it straight away instead of asking every time.
-        if (existing != null && !locationLocked) {
-            pendingConflict = PendingConflict(pn, loc, existing.partNumber)
+        val restricted = locations.firstOrNull { locationKey(it.value) == locationKey(loc) }?.singlePartOnly == true
+        // Locked fields may skip the ordinary conflict prompt, but never the
+        // confirmation required to replace a part in a one-part-only location.
+        if (existing != null && (restricted || !locationLocked)) {
+            pendingConflict = PendingConflict(pn, loc, existing.partNumber, isRestricted = restricted)
             return
         }
         finalizeAdd(pn, loc)
@@ -495,13 +497,23 @@ ${org.json.JSONArray(numbers).toString(2)}"""
 
     fun conflictReplace() {
         val p = pendingConflict ?: return
-        pendingConflict = null
-        val existing = parts.firstOrNull { it.location.equals(p.location, true) }
-        if (existing != null) {
-            parts = parts.map { if (it.id == existing.id) it.copy(partNumber = p.partNumber) else it }
-            storage.saveParts(parts)
-            upsertDatabasePart(p.partNumber, markUsed = true)
+        val existing = parts.filter { locationKey(it.location) == locationKey(p.location) }
+        val conflicting = existing.firstOrNull { partKey(it.partNumber) != partKey(p.partNumber) }
+        if (conflicting == null) {
+            pendingConflict = null
+            formError = "This location has changed. Check the entry and try again."
+            return
         }
+        if (p.isRestricted && existing.any { partKey(it.partNumber) != partKey(conflicting.partNumber) }) {
+            pendingConflict = null
+            formError = "This location contains multiple part numbers. Resolve that conflict before replacing."
+            return
+        }
+        pendingConflict = null
+        parts = parts.map { if (it.id == conflicting.id) it.copy(partNumber = p.partNumber) else it }
+        storage.saveParts(parts)
+        upsertDatabasePart(p.partNumber, markUsed = true)
+        formError = ""
         resetFormAfterAdd(p.location)
     }
 

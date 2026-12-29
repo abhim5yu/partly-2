@@ -111,13 +111,15 @@ private fun ConflictSheet(vm: PartsViewModel, p: PendingConflict) {
                 container = c.error, content = Color.White,
                 fontSize = 14.sp
             )
-            PillButton(
-                "Keep both parts in this location",
-                vm::conflictAddAnyway,
-                Modifier.fillMaxWidth(),
-                container = c.surface2, content = c.text,
-                fontSize = 14.sp
-            )
+            if (!p.isRestricted) {
+                PillButton(
+                    "Keep both parts in this location",
+                    vm::conflictAddAnyway,
+                    Modifier.fillMaxWidth(),
+                    container = c.surface2, content = c.text,
+                    fontSize = 14.sp
+                )
+            }
             PillButton(
                 "Cancel",
                 vm::cancelConflict,

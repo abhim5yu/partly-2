@@ -29,6 +29,11 @@ data class DuplicateGroup(val partNumber: String, val locations: List<String>)
 
 data class PendingDup(val partNumber: String, val location: String, val elsewhere: List<String>)
 
-data class PendingConflict(val partNumber: String, val location: String, val existingPartNumber: String)
+data class PendingConflict(
+    val partNumber: String,
+    val location: String,
+    val existingPartNumber: String,
+    val isRestricted: Boolean = false
+)
 
 enum class ThemeMode { AUTO, LIGHT, DARK }
