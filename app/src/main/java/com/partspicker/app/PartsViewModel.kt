@@ -281,10 +281,13 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         if (locationMap.values.any { it.isBlank() } || locationMap.values.map { locationKey(it) }.distinct().size != locationMap.size) {
             return DatabaseEditResult(error = "Each location must be valid and unique.")
         }
-        val proposed = targets.map { row -> row.copy(
-            partNumber = pn, location = locationMap[locationKey(row.location)] ?: row.location,
-            variant = variant.trim()
-        ) }
+        // Blank location values detach inventory assignments without deleting the
+        // canonical SavedPart record (name, price, model and variant stay intact).
+        val proposed = targets.mapNotNull { row ->
+            val nextLocation = locationMap[locationKey(row.location)] ?: row.location
+            if (nextLocation.isBlank()) null
+            else row.copy(partNumber = pn, location = nextLocation, variant = variant.trim())
+        }
         if (PartsLogic.hasDuplicateAssignments(proposed)) {
             return DatabaseEditResult(error = "These changes would create duplicate part entries in the same location.")
         }
@@ -391,6 +394,17 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         if (pn.isEmpty()) return
         upsertDatabasePart(pn, markUsed = true)
         partNumberInput = pn
+    }
+
+    /** Removes location assignments only. The canonical part record and its details remain saved. */
+    fun clearDatabasePartLocations(partNumber: String): Boolean {
+        val key = partKey(partNumber)
+        if (savedParts.none { partKey(it.partNumber) == key }) return false
+        val before = parts.size
+        parts = parts.filterNot { partKey(it.partNumber) == key }
+        if (parts.size == before) return false
+        storage.saveParts(parts)
+        return true
     }
 
     fun deleteDatabasePart(partNumber: String) {
