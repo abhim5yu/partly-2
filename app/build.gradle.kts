@@ -64,6 +64,7 @@ dependencies {
     // Activity Result APIs require Fragment 1.3.0+; pin a modern compatible version
     // so release lint does not resolve an older transitive Fragment dependency.
     implementation("androidx.fragment:fragment-ktx:1.8.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
