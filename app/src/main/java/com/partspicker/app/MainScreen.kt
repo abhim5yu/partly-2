@@ -181,7 +181,7 @@ fun MainScreen(
     }
     LaunchedEffect(vm.locationEntryTick) {
         if (vm.locationEntryTick > 0) {
-            val entryIndex = 3 + if (dupCount > 0) 1 else 0
+            val entryIndex = (if (vm.updateInfo != null) 1 else 0) + 3 + if (dupCount > 0) 1 else 0
             listState.animateScrollToItem(entryIndex)
             try { partFocus.requestFocus() } catch (_: Exception) { }
         }
