@@ -16,14 +16,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,7 +75,7 @@ fun BarcodeScannerScreen(
             Box(
                 Modifier.align(Alignment.Center)
                     .fillMaxWidth(0.86f)
-                    .size(height = 124.dp, width = 1.dp)
+                    .height(124.dp)
                     .border(2.dp, Color.White, RoundedCornerShape(14.dp))
             )
             Column(
@@ -152,8 +149,10 @@ private fun CameraBarcodePreview(
     AndroidView(modifier = modifier, factory = { previewView })
 
     DisposableEffect(lifecycleOwner, previewView, scanner, executor) {
+        val disposed = AtomicBoolean(false)
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
+            if (disposed.get()) return@addListener
             try {
                 val provider = providerFuture.get()
                 val preview = Preview.Builder().build().also {
@@ -205,6 +204,7 @@ private fun CameraBarcodePreview(
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            disposed.set(true)
             if (providerFuture.isDone) {
                 try {
                     providerFuture.get().unbindAll()
