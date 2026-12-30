@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
@@ -40,6 +42,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
     var aiPrompt by remember { mutableStateOf("") }
     var aiResult by remember { mutableStateOf("") }
     var aiStatus by remember { mutableStateOf("") }
+    var showNewEntry by rememberSaveable { mutableStateOf(false) }
     var query by remember(vm.databaseEditTarget) { mutableStateOf(vm.databaseEditTarget.orEmpty()) }
 
     val matches = vm.savedParts
@@ -61,43 +64,34 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             .statusBarsPadding()
             .imePadding()
     ) {
-        // Header, search and new-entry form remain stationary.
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "Back",
-                Modifier
-                    .clip(PillShape)
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onBack)
-                    .padding(horizontal = 10.dp),
-                color = c.accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
+            Icon(
+                Icons.Filled.ArrowBack,
+                contentDescription = "Back",
+                tint = c.text,
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClick = onBack).padding(10.dp)
             )
             Text(
                 "Database",
-                Modifier.weight(1f),
+                Modifier.weight(1f).padding(start = 8.dp),
                 color = c.text,
-                fontSize = 25.sp,
+                fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.8).sp
             )
-            Text(
-                "Scan",
-                Modifier
-                    .clip(PillShape)
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onScan)
-                    .padding(horizontal = 10.dp),
-                color = c.accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                Modifier.clip(PillShape).background(c.surface).clickable { showNewEntry = !showNewEntry }
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(if (showNewEntry) "−" else "+", color = c.accent, fontSize = 23.sp, fontWeight = FontWeight.Medium)
+                Text(if (showNewEntry) "Close" else "New", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
 
         PillField(
@@ -112,6 +106,15 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             fontSize = 15.sp,
             background = c.surface,
             forceUppercase = false,
+            trailing = {
+                Icon(
+                    Icons.Filled.QrCodeScanner,
+                    contentDescription = "Scan part number",
+                    tint = c.accent,
+                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onScan).padding(3.dp)
+                )
+            },
             leading = {
                 Icon(
                     Icons.Filled.Search,
@@ -122,6 +125,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
             }
         )
 
+        if (showNewEntry) {
         Column(
             Modifier
                 .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -187,6 +191,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                         if (vm.addDatabasePart(vm.databasePartInput)) {
                             vm.databasePartInput = ""
                             Toast.makeText(context, vm.scanReviewMessage, Toast.LENGTH_SHORT).show()
+                            showNewEntry = false
                         } else {
                             Toast.makeText(context, vm.scanReviewMessage, Toast.LENGTH_SHORT).show()
                         }
@@ -196,19 +201,20 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 )
             }
         }
+        }
 
-        // Only this bottom-sheet area scrolls; the entry form stays visible.
+        // The database list and expanded edit cards share one scroll container.
         Column(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(top = 10.dp)
-                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .background(c.surface)
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "ai-part-lookup") {
