@@ -95,11 +95,14 @@ fun SettingsScreen(
             item {
                 Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 4.dp)) {
                     Eyebrow("Preferences", Modifier.padding(bottom = 10.dp))
-                    Text(
-                        "Settings",
-                        color = c.text, fontSize = 40.sp, lineHeight = 40.sp,
-                        fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, tint = c.text, background = c.surface2, size = 42.dp)
+                        Text(
+                            "Settings",
+                            color = c.text, fontSize = 40.sp, lineHeight = 40.sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp
+                        )
+                    }
                 }
             }
 
@@ -136,15 +139,6 @@ fun SettingsScreen(
                 }
             }
 
-            item { SettingsLabel("Navigation bar", compact = true) }
-            item {
-                NavGlassCard(
-                    transparency = vm.navTransparency,
-                    onChange = vm::setNavTransparency,
-                    onChangeFinished = vm::saveNavTransparency
-                )
-            }
-
             item { SettingsLabel("AI Import", compact = true) }
             item { AiImportCard(vm, open = aiImportOpen, onToggle = { aiImportOpen = !aiImportOpen }) }
 
@@ -168,14 +162,6 @@ fun SettingsScreen(
         }
         }
 
-        CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
-            Dock(
-                label = "Back",
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                onClick = onBack,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-        }
     }
 
     if (confirmRestore) {
