@@ -127,7 +127,13 @@ private fun CameraBarcodePreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val currentOnScanned by androidx.compose.runtime.rememberUpdatedState(onScanned)
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val scanLocked = remember { AtomicBoolean(false) }
     val scanner = remember {
@@ -143,75 +149,71 @@ private fun CameraBarcodePreview(
         BarcodeScanning.getClient(options)
     }
 
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext ->
-            PreviewView(viewContext).apply {
-                scaleType = PreviewView.ScaleType.FILL_CENTER
-                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            }
-        },
-        update = { previewView ->
-            val providerFuture = ProcessCameraProvider.getInstance(context)
-            providerFuture.addListener({
-                try {
-                    val provider = providerFuture.get()
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
-                    }
-                    val analysis = ImageAnalysis.Builder()
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
-                    analysis.setAnalyzer(executor) { imageProxy ->
-                        val mediaImage = imageProxy.image
-                        if (mediaImage == null || scanLocked.get()) {
-                            imageProxy.close()
-                        } else {
-                            val image = InputImage.fromMediaImage(
-                                mediaImage,
-                                imageProxy.imageInfo.rotationDegrees
-                            )
-                            scanner.process(image)
-                                .addOnSuccessListener { barcodes ->
-                                    val value = barcodes.asSequence()
-                                        .filter { it.format in setOf(
-                                            Barcode.FORMAT_CODE_128,
-                                            Barcode.FORMAT_CODE_39,
-                                            Barcode.FORMAT_CODE_93,
-                                            Barcode.FORMAT_EAN_13,
-                                            Barcode.FORMAT_UPC_A
-                                        ) }
-                                        .mapNotNull { it.rawValue?.trim() }
-                                        .firstOrNull { it.isNotEmpty() }
-                                    if (value != null && scanLocked.compareAndSet(false, true)) {
-                                        mainHandler.post { onScanned(value) }
+    AndroidView(modifier = modifier, factory = { previewView })
+
+    DisposableEffect(lifecycleOwner, previewView, scanner, executor) {
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        providerFuture.addListener({
+            try {
+                val provider = providerFuture.get()
+                val preview = Preview.Builder().build().also {
+                    it.surfaceProvider = previewView.surfaceProvider
+                }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(executor) { imageProxy ->
+                    val mediaImage = imageProxy.image
+                    if (mediaImage == null || scanLocked.get()) {
+                        imageProxy.close()
+                    } else {
+                        val image = InputImage.fromMediaImage(
+                            mediaImage,
+                            imageProxy.imageInfo.rotationDegrees
+                        )
+                        scanner.process(image)
+                            .addOnSuccessListener { barcodes ->
+                                val value = barcodes.asSequence()
+                                    .filter { it.format in setOf(
+                                        Barcode.FORMAT_CODE_128,
+                                        Barcode.FORMAT_CODE_39,
+                                        Barcode.FORMAT_CODE_93,
+                                        Barcode.FORMAT_EAN_13,
+                                        Barcode.FORMAT_UPC_A
+                                    ) }
+                                    .mapNotNull { it.rawValue?.trim() }
+                                    .firstOrNull { it.isNotEmpty() }
+                                if (value != null && scanLocked.compareAndSet(false, true)) {
+                                    Handler(Looper.getMainLooper()).post {
+                                        currentOnScanned(value)
                                     }
                                 }
-                                .addOnCompleteListener { imageProxy.close() }
-                        }
+                            }
+                            .addOnCompleteListener { imageProxy.close() }
                     }
-                    provider.unbindAll()
-                    provider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        analysis
-                    )
-                } catch (_: Exception) {
-                    // Camera startup failures leave the preview screen open for retry/close.
                 }
-            }, ContextCompat.getMainExecutor(context))
-        }
-    )
-
-    DisposableEffect(lifecycleOwner, scanner, executor) {
-        onDispose {
-            try {
-                scanner.close()
-                executor.shutdown()
+                provider.unbindAll()
+                provider.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                    analysis
+                )
             } catch (_: Exception) {
-                // Ignore teardown races during Activity destruction.
+                // Camera startup failures leave the scanner screen available to close.
             }
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            if (providerFuture.isDone) {
+                try {
+                    providerFuture.get().unbindAll()
+                } catch (_: Exception) {
+                    // The camera provider may already be shutting down.
+                }
+            }
+            scanner.close()
+            executor.shutdown()
         }
     }
 }
