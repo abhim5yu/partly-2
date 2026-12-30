@@ -256,13 +256,13 @@ private fun DuplicateLocationChips(
 private fun LocationSheet(vm: PartsViewModel) {
     val c = LocalAppColors.current
     val key = vm.locSheetKey ?: return
-    val list = vm.parts.filter { it.location.lowercase() == key }
-    val locItem = vm.locations.firstOrNull { it.value.lowercase() == key }
+    val list = vm.parts.filter { PartsLogic.locationKey(it.location) == PartsLogic.locationKey(key) }
+    val locItem = vm.locations.firstOrNull { PartsLogic.locationKey(it.value) == PartsLogic.locationKey(key) }
     if (list.isEmpty() && locItem == null) {
         LaunchedEffect(Unit) { vm.closeLocSheet() }
         return
     }
-    val displayName = list.firstOrNull()?.location ?: locItem?.value ?: key
+    val displayName = (list.firstOrNull()?.location ?: locItem?.value ?: key).replace(Regex("\\s+"), "")
     val n = list.size
     val confirming = vm.locSheetConfirming
     val warn = when {
