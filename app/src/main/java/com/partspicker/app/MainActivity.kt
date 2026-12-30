@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
                                 viewModel.scanReviewMessage.ifBlank { "Barcode could not be read as a part number." },
                                 Toast.LENGTH_LONG
                             ).show()
+                            scannerVisible = false
                         }
                     },
                     onClose = { scannerVisible = false }
