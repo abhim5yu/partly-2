@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -111,8 +112,8 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     Icons.Filled.QrCodeScanner,
                     contentDescription = "Scan part number",
                     tint = c.accent,
-                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = onScan).padding(3.dp)
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onScan).padding(9.dp)
                 )
             },
             leading = {
@@ -347,9 +348,19 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                 .padding(vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(part.partNumber, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(listOf(part.name, part.model, part.variant, part.price).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "No part details" }, color = c.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(part.partNumber, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(listOf(part.name, part.model).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "No part details" }, color = c.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (locationValues.isNotEmpty()) {
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(10.dp)).background(c.surface2).padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text("⌖", color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text(locationValues.joinToString(" · "), color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                             Icon(
                                 imageVector = if (expanded) {
