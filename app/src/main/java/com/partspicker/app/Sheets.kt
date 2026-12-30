@@ -280,12 +280,28 @@ private fun LocationSheet(vm: PartsViewModel) {
                 color = c.text, fontSize = 30.sp, lineHeight = 32.sp,
                 fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp
             )
-            Text(
-                if (n > 0) "$n part${if (n == 1) "" else "s"}" else "Empty",
-                Modifier.padding(top = 10.dp).clip(PillShape).background(c.surface2).padding(horizontal = 12.dp, vertical = 5.dp),
-                color = c.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    if (n > 0) "$n part${if (n == 1) "" else "s"}" else "Empty",
+                    Modifier.clip(PillShape).background(c.surface2).padding(horizontal = 12.dp, vertical = 5.dp),
+                    color = c.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold
+                )
+                IconBtn(
+                    Icons.Filled.Edit,
+                    "Use this location for a new part",
+                    onClick = vm::useLocationForNewPart,
+                    tint = c.accent,
+                    background = c.surface2,
+                    size = 44.dp
+                )
+            }
         }
+
+
 
         if (n > 0) {
             Column(
