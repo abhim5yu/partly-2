@@ -1,10 +1,7 @@
 package com.partspicker.app
 
 import android.os.Bundle
-import android.util.Log
 import android.widget.Toast
-import java.nio.ByteBuffer
-import java.nio.charset.CodingErrorAction
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -38,28 +35,30 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: PartsViewModel = viewModel()
             vm = viewModel
+            var scannerVisible by rememberSaveable { mutableStateOf(false) }
             PartsPickerApp(
                 vm = viewModel,
                 onExportBackup = { exportLauncher.launch("parts-picker-backup.json") },
                 onImportBackup = { importLauncher.launch(arrayOf("application/json")) },
-                onScan = {},
+                onScan = { scannerVisible = true },
             )
+            if (scannerVisible) {
+                BarcodeScannerScreen(
+                    onScanned = { rawValue ->
+                        if (viewModel.saveScannedValue(rawValue)) {
+                            scannerVisible = false
+                        } else {
+                            Toast.makeText(
+                                this@MainActivity,
+                                viewModel.scanReviewMessage.ifBlank { "Barcode could not be read as a part number." },
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    onClose = { scannerVisible = false }
+                )
+            }
         }
-    }
-}
-
-
-private fun decodeBarcodeBytes(bytes: ByteArray?): String? {
-    if (bytes == null || bytes.isEmpty()) return null
-    return try {
-        Charsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(bytes))
-            .toString()
-            .takeIf { value -> value.isNotBlank() && value.none { it.isISOControl() && it.code != 29 } }
-    } catch (_: Exception) {
-        null
     }
 }
 
