@@ -184,6 +184,8 @@ fun MainScreen(
 
     // While searching, the page collapses to just the search bar and the results.
     val searching = vm.searchQuery.isNotBlank()
+    // Offer an external image lookup only when the current search has no local result.
+    val showGoogleImageSearch = searching && rows.isEmpty()
 
     val countLabel = when {
         rows.isEmpty() -> ""
@@ -232,21 +234,33 @@ fun MainScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Eyebrow("Inventory")
-                            // Easter egg: tap the version to check for an update, every time.
-                            Text(
-                                "v${BuildConfig.VERSION_NAME}",
-                                Modifier
-                                    .clip(PillShape)
-                                    .clickable {
-                                        vm.checkForUpdateNow(BuildConfig.VERSION_NAME) { msg ->
-                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                // Tapping the version checks for an update.
+                                Text(
+                                    "v${BuildConfig.VERSION_NAME}",
+                                    Modifier
+                                        .clip(PillShape)
+                                        .clickable {
+                                            vm.checkForUpdateNow(BuildConfig.VERSION_NAME) { msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
                                         }
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                color = c.muted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    color = c.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Box(
+                                    Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(c.surface2)
+                                        .clickable(role = Role.Button, onClick = onOpenSettings),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = c.text, modifier = Modifier.size(22.dp))
+                                }
+                            }
                         }
                         Text(
                             "Parts Picker",
@@ -280,17 +294,42 @@ fun MainScreen(
                         leading = {
                             Icon(Icons.Filled.Search, null, tint = c.muted, modifier = Modifier.size(22.dp))
                         },
-                        trailing = if (vm.searchQuery.isNotEmpty()) {
-                            {
-                                IconBtn(
-                                    icon = Icons.Filled.Close,
-                                    desc = "Clear search",
-                                    onClick = { vm.searchQuery = "" },
-                                    tint = c.muted,
-                                    size = 48.dp
-                                )
+                        trailing = when {
+                            showGoogleImageSearch -> {
+                                {
+                                    Box(
+                                        Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .clickable(role = Role.Button) {
+                                                val imageSearchUri = Uri.parse(
+                                                    "https://www.google.com/search?tbm=isch&q=${Uri.encode(query)}"
+                                                )
+                                                try {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, imageSearchUri))
+                                                } catch (_: Exception) {
+                                                    Toast.makeText(context, "No browser available to open Google Images.", Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("G", color = c.accent, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
                             }
-                        } else null
+                            vm.searchQuery.isNotEmpty() -> {
+                                {
+                                    IconBtn(
+                                        icon = Icons.Filled.Close,
+                                        desc = "Clear search",
+                                        onClick = { vm.searchQuery = "" },
+                                        tint = c.muted,
+                                        size = 48.dp
+                                    )
+                                }
+                            }
+                            else -> null
+                        }
                     )
                 }
             }
@@ -496,56 +535,59 @@ private fun DupAlert(count: Int, onClick: () -> Unit) {
 private fun Bento(parts: Int, locations: Int, models: Int, onParts: () -> Unit, onLocations: () -> Unit, onModels: () -> Unit) {
     val c = LocalAppColors.current
     Row(
-        // Was 172.dp — too short for the two stacked small tiles once a number (34sp) and
-        // its label (12sp) are both on screen, so the label got clipped by the tile's own
-        // rounded-corner clip (only a sliver of its letters showed). This leaves real room.
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp).height(176.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+            .height(128.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(
             Modifier
-                .weight(1.4f)
+                .weight(1f)
                 .fillMaxHeight()
-                .lift(RadiusXl)
-                .clip(RadiusXl)
+                .lift(Radius)
+                .clip(Radius)
                 .background(c.ink)
-                .clickable(onClick = onParts)
-                .padding(horizontal = 22.dp, vertical = 20.dp),
+                .clickable(role = Role.Button, onClick = onParts)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Parts on file", color = c.onInk.copy(alpha = 0.65f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Parts on file", color = c.onInk.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(
                 parts.toString(),
                 color = c.onInk,
-                fontSize = 72.sp,
-                lineHeight = 74.sp,
+                fontSize = 48.sp,
+                lineHeight = 50.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-5).sp,
+                letterSpacing = (-2.5).sp,
                 maxLines = 1
             )
         }
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SmallTile(locations.toString(), "Locations", c.surface, true, Modifier.weight(1f), onLocations)
-            SmallTile(models.toString(), "Model codes", c.surface2, false, Modifier.weight(1f), onModels)
-        }
+        SmallTile(locations.toString(), "Locations", c.surface, Modifier.weight(1f).fillMaxHeight(), onLocations)
+        SmallTile(models.toString(), "Model codes", c.surface2, Modifier.weight(1f).fillMaxHeight(), onModels)
     }
 }
 
 @Composable
-private fun SmallTile(num: String, label: String, bg: androidx.compose.ui.graphics.Color, raised: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SmallTile(
+    num: String,
+    label: String,
+    bg: androidx.compose.ui.graphics.Color,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
     val c = LocalAppColors.current
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (raised) Modifier.lift(Radius) else Modifier)
             .clip(Radius)
             .background(bg)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(num, color = c.text, fontSize = 28.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1)
-        Text(label, color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(num, color = c.text, fontSize = 38.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp, maxLines = 1)
+        Text(label, color = c.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -805,8 +847,8 @@ private fun TableHeader(scrollState: ScrollState) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SectionLabel("Part number", Modifier.width(160.dp).padding(horizontal = 10.dp))
                 SectionLabel("Location", Modifier.width(120.dp))
+                SectionLabel("Part number", Modifier.width(160.dp).padding(horizontal = 10.dp))
                 SectionLabel("Part name", Modifier.width(210.dp).padding(horizontal = 6.dp))
                 SectionLabel("Model", Modifier.width(250.dp).padding(horizontal = 8.dp))
                 SectionLabel("Price", Modifier.width(100.dp).padding(horizontal = 6.dp))
@@ -839,6 +881,20 @@ private fun PartRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text(
+                    row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
+                    Modifier
+                        .clip(RadiusS)
+                        .background(c.surface2)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .widthIn(min = 34.dp),
+                    color = if (row.isEmpty) c.muted else c.accent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Column(
                     Modifier.width(160.dp).padding(horizontal = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -849,10 +905,7 @@ private fun PartRow(
                             color = c.muted,
                             fontStyle = FontStyle.Italic,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp,
-                            maxLines = Int.MAX_VALUE,
-                            softWrap = true,
-                            overflow = TextOverflow.Clip
+                            fontSize = 14.sp
                         )
                     } else {
                         PartNumberText(
@@ -873,22 +926,12 @@ private fun PartRow(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = Int.MAX_VALUE,
-                    softWrap = true,
-                    overflow = TextOverflow.Clip
+                                softWrap = true,
+                                overflow = TextOverflow.Clip
                             )
                         }
                     }
                 }
-                Text(
-                    row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
-                    Modifier.width(120.dp),
-                    color = c.text,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    maxLines = Int.MAX_VALUE,
-                    softWrap = true,
-                    overflow = TextOverflow.Clip
-                )
                 val savedDetail = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
                 val partName = savedDetail?.name?.takeIf { it.isNotBlank() }
                     ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
