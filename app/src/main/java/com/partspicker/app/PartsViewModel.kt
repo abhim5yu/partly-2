@@ -42,6 +42,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var locationLocked by mutableStateOf(false)
     var formError by mutableStateOf("")
     var focusPartTick by mutableIntStateOf(0); private set
+    var locationEntryTick by mutableIntStateOf(0); private set
 
     var pendingDup by mutableStateOf<PendingDup?>(null); private set
     var pendingConflict by mutableStateOf<PendingConflict?>(null); private set
@@ -572,6 +573,21 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         locSheetConfirming = false
         locArmedPartId = null
         editingPartId = null
+    }
+
+    /** Sends a selected saved location to the home entry form for adding a part. */
+    fun useLocationForNewPart() {
+        val key = locSheetKey ?: return
+        val location = locations.firstOrNull { locationKey(it.value) == key }?.value
+            ?: parts.firstOrNull { locationKey(it.location) == key }?.location
+            ?: key
+        locationInput = location.replace(Regex("\\s+"), "")
+        locationLocked = true
+        partNumberInput = ""
+        formError = ""
+        searchQuery = ""
+        closeLocSheet()
+        locationEntryTick++
     }
 
     fun closeLocSheet() {
