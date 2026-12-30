@@ -12,6 +12,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,8 +78,8 @@ fun BarcodeScannerScreen(
             Box(
                 Modifier.align(Alignment.Center)
                     .fillMaxWidth(0.86f)
-                    .size(width = 1.dp, height = 124.dp)
-                    .background(Color.Transparent, RoundedCornerShape(14.dp))
+                    .size(height = 124.dp, width = 1.dp)
+                    .border(2.dp, Color.White, RoundedCornerShape(14.dp))
             )
             Column(
                 Modifier.align(Alignment.TopCenter).padding(top = 56.dp),
