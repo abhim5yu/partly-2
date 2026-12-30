@@ -873,9 +873,9 @@ private fun PartRow(
     val compact = LocalConfiguration.current.screenWidthDp < 600
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val tableWidth = if (compact) (screenWidth - 24.dp).coerceAtLeast(340.dp) else TABLE_WIDTH
-    val locationWidth = if (compact) 104.dp else 120.dp
-    val partNumberWidth = if (compact) 136.dp else 160.dp
-    val nameWidth = if (compact) (tableWidth - locationWidth - partNumberWidth - 16.dp).coerceAtLeast(90.dp) else 210.dp
+    val locationWidth = if (compact && LocalConfiguration.current.screenWidthDp < 380) 82.dp else if (compact) 100.dp else 120.dp
+    val partNumberWidth = if (compact && LocalConfiguration.current.screenWidthDp < 380) 112.dp else if (compact) 132.dp else 160.dp
+    val nameWidth = if (compact) (tableWidth - locationWidth - partNumberWidth - 32.dp).coerceAtLeast(70.dp) else 210.dp
     val savedDetail = if (row.isEmpty) null else savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }
     val partName = savedDetail?.name?.takeIf { it.isNotBlank() }
         ?: if (row.isEmpty) null else PartCatalog.nameFor(row.partNumber)
