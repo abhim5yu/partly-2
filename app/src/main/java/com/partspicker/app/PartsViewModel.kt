@@ -604,7 +604,7 @@ ${org.json.JSONArray(numbers).toString(2)}"""
             return
         }
         val key = locSheetKey ?: return
-        parts = parts.filter { it.location.lowercase() != key }
+        parts = parts.filter { locationKey(it.location) != locationKey(key) }
         storage.saveParts(parts)
         closeLocSheet()
     }
