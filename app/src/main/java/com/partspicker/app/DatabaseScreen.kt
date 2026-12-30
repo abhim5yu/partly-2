@@ -482,12 +482,15 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         text = "Save Changes",
                                         onClick = {
                                             editError = ""
-                                            val newLocations = if (location.isBlank()) emptyList()
-                                                else location.split(" · ").map { it.trim() }
-                                            if (newLocations.size != locationValues.size || newLocations.any { it.isBlank() }) {
-                                                editError = "Keep the same number of locations, separated by ·. Edit each location in place."
-                                            } else if (newLocations.distinctBy { it.lowercase() }.size != newLocations.size) {
-                                                editError = "Each location must be unique."
+                                            val newLocations = when {
+                                                locationValues.isEmpty() -> emptyList()
+                                                location.isBlank() -> List(locationValues.size) { "" }
+                                                else -> location.split('·').map { it.trim() }
+                                            }
+                                            if (newLocations.size != locationValues.size) {
+                                                editError = "Keep one location value per existing assignment, separated by ·. Leave a value blank to remove that assignment."
+                                            } else if (newLocations.filter { it.isNotBlank() }.distinctBy { it.replace(Regex("\\s+"), "").uppercase() }.size != newLocations.count { it.isNotBlank() }) {
+                                                editError = "Each non-empty location must be unique."
                                             } else {
                                                 val changes = locationValues.zip(newLocations)
                                                 val result = vm.updateDatabasePartWithLocations(part.partNumber, pn, name, price, model, variant, changes)
@@ -513,20 +516,20 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     )
                                     }
                                     Text(
-                                        "Delete if unused",
+                                        if (locationValues.isEmpty()) "No location assigned" else "Clear location",
                                         Modifier
                                             .clip(PillShape)
-                                            .clickable {
-                                                if (vm.parts.any { it.partNumber.equals(part.partNumber, true) }) {
-                                                    editError = "This part is assigned to a location. Remove its inventory assignments before deleting it."
+                                            .clickable(enabled = locationValues.isNotEmpty()) {
+                                                if (vm.clearDatabasePartLocations(part.partNumber)) {
+                                                    location = ""
+                                                    editError = ""
+                                                    Toast.makeText(context, "Location cleared. Part details are still saved.", Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    vm.deleteDatabasePart(part.partNumber)
-                                                    Toast.makeText(context, "Part deleted.", Toast.LENGTH_SHORT).show()
-                                                    expanded = false
+                                                    editError = "No saved location assignment was found."
                                                 }
                                             }
                                             .padding(horizontal = 8.dp, vertical = 12.dp),
-                                        color = c.accent.copy(alpha = 0.72f),
+                                        color = if (locationValues.isEmpty()) c.muted else c.accent,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
