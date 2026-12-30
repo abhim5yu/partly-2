@@ -42,6 +42,9 @@ class MainActivity : ComponentActivity() {
                 onImportBackup = { importLauncher.launch(arrayOf("application/json")) },
                 onScan = { scannerVisible = true },
             )
+            BackHandler(enabled = scannerVisible) {
+                scannerVisible = false
+            }
             if (scannerVisible) {
                 BarcodeScannerScreen(
                     onScanned = { rawValue ->
