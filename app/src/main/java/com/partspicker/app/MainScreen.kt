@@ -838,9 +838,9 @@ private fun TableHeader(scrollState: ScrollState) {
     val c = LocalAppColors.current
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val compact = LocalConfiguration.current.screenWidthDp < 600
-    val tableWidth = if (compact) (screenWidth - 24.dp).coerceAtLeast(340.dp) else TABLE_WIDTH
-    val locationWidth = if (compact && LocalConfiguration.current.screenWidthDp < 380) 82.dp else if (compact) 100.dp else 120.dp
-    val partNumberWidth = if (compact && LocalConfiguration.current.screenWidthDp < 380) 112.dp else if (compact) 132.dp else 160.dp
+    val tableWidth = if (compact) 420.dp else TABLE_WIDTH
+    val locationWidth = if (compact) 104.dp else 120.dp
+    val partNumberWidth = if (compact) 148.dp else 160.dp
     val nameWidth = if (compact) (tableWidth - locationWidth - partNumberWidth - 32.dp).coerceAtLeast(70.dp) else 210.dp
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).horizontalScroll(scrollState)) {
         Column(
@@ -879,7 +879,7 @@ private fun PartRow(
     val c = LocalAppColors.current
     val compact = LocalConfiguration.current.screenWidthDp < 600
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val tableWidth = if (compact) (screenWidth - 24.dp).coerceAtLeast(340.dp) else TABLE_WIDTH
+    val tableWidth = if (compact) 420.dp else TABLE_WIDTH
     val locationWidth = if (compact && LocalConfiguration.current.screenWidthDp < 380) 82.dp else if (compact) 100.dp else 120.dp
     val partNumberWidth = if (compact && LocalConfiguration.current.screenWidthDp < 380) 112.dp else if (compact) 132.dp else 160.dp
     val nameWidth = if (compact) (tableWidth - locationWidth - partNumberWidth - 32.dp).coerceAtLeast(70.dp) else 210.dp
@@ -934,7 +934,7 @@ private fun PartRow(
                         ).joinToString(" · ")
                         if (subline.isNotBlank()) Text(
                             subline, color = c.muted, fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold, maxLines = 2,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -955,7 +955,7 @@ private fun PartRow(
                     )
                     if (compact && modelAndVariant.isNotBlank()) {
                         Text(modelAndVariant, color = c.muted.copy(alpha = 0.8f),
-                            fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2,
+                            fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, softWrap = false,
                             overflow = TextOverflow.Ellipsis)
                     }
                     if (compact && price.isNotBlank()) {
