@@ -902,7 +902,7 @@ private fun PartRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    row.location.replace("\n", " ").replace("\r", " ").trim().ifBlank { "—" },
+                    row.location.replace(Regex("\\s+"), "").ifBlank { "—" },
                     Modifier.width(locationWidth).clip(RadiusS).background(c.surface2)
                         .padding(horizontal = 9.dp, vertical = 7.dp),
                     color = if (row.isEmpty) c.muted else c.accent,
