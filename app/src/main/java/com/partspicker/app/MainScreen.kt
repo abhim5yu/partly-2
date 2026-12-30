@@ -179,6 +179,13 @@ fun MainScreen(
             try { partFocus.requestFocus() } catch (_: Exception) { }
         }
     }
+    LaunchedEffect(vm.locationEntryTick) {
+        if (vm.locationEntryTick > 0) {
+            val entryIndex = 3 + if (dupCount > 0) 1 else 0
+            listState.animateScrollToItem(entryIndex)
+            try { partFocus.requestFocus() } catch (_: Exception) { }
+        }
+    }
     LaunchedEffect(Unit) {
         vm.checkForUpdate(BuildConfig.VERSION_NAME)
     }
@@ -917,8 +924,8 @@ private fun PartRow(
                             row.partNumber,
                             fontWeight = FontWeight.Bold,
                             fontSize = if (compact) 13.sp else 15.sp,
-                            maxLines = 2,
-                            softWrap = true,
+                            maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                         val subline = listOfNotNull(
@@ -942,7 +949,8 @@ private fun PartRow(
                         fontWeight = FontWeight.Medium,
                         fontSize = if (compact) 11.sp else 12.sp,
                         lineHeight = 15.sp,
-                        maxLines = if (compact) 3 else 2,
+                        maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (compact && modelAndVariant.isNotBlank()) {
