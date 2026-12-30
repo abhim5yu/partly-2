@@ -278,8 +278,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val targets = parts.filter { partKey(it.partNumber) == oldKey }
         val targetIds = targets.map { it.id }.toSet()
         val locationMap = locationChanges.associate { locationKey(it.first) to it.second.trim().uppercase() }
-        if (locationMap.values.any { it.isBlank() } || locationMap.values.map { locationKey(it) }.distinct().size != locationMap.size) {
-            return DatabaseEditResult(error = "Each location must be valid and unique.")
+        // Blank entries explicitly mean "detach this location". Validate uniqueness
+        // only among locations that remain assigned.
+        val remainingLocations = locationMap.values.filter { it.isNotBlank() }
+        if (remainingLocations.map { locationKey(it) }.distinct().size != remainingLocations.size) {
+            return DatabaseEditResult(error = "Each non-empty location must be unique.")
         }
         // Blank location values detach inventory assignments without deleting the
         // canonical SavedPart record (name, price, model and variant stay intact).
