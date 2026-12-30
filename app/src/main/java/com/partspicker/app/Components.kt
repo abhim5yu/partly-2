@@ -307,7 +307,7 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit)
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = c.bg,
-        scrimColor = c.scrim,
+        scrimColor = c.scrim.copy(alpha = 0.52f),
         dragHandle = {
             Box(
                 Modifier
