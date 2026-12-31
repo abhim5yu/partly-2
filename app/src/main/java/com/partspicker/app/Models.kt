@@ -56,4 +56,17 @@ object KiaCatalog {
         "EV6" to listOf("GT-Line AWD"),
         "EV9" to listOf("GT-Line AWD")
     )
+
+    /** EV derivatives remain grouped under their parent vehicle families. */
+    val families: Map<String, List<String>> = linkedMapOf(
+        "SELTOS" to listOf("SELTOS"),
+        "SONET" to listOf("SONET"),
+        "SYROS" to listOf("SYROS", "SYROS EV"),
+        "SORENTO" to listOf("SORENTO"),
+        "CARENS" to listOf("CARENS"),
+        "CARENS CLAVIS" to listOf("CARENS CLAVIS", "CARENS CLAVIS EV"),
+        "CARNIVAL" to listOf("CARNIVAL"),
+        "EV6" to listOf("EV6"),
+        "EV9" to listOf("EV9")
+    )
 }
