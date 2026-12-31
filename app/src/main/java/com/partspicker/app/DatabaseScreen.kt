@@ -427,21 +427,53 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                     }
                                 }
 
+                                var modelMenuExpanded by remember(part.partNumber) { mutableStateOf(false) }
+                                var variantMenuExpanded by remember(part.partNumber) { mutableStateOf(false) }
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text("VEHICLE MODEL", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                                    PillField(
-                                        value = model, onValueChange = { model = it }, placeholder = "Vehicle model",
-                                        modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp,
-                                        background = c.surface2, forceUppercase = false, readOnly = !isEditing
-                                    )
+                                    Box {
+                                        PillField(
+                                            value = model, onValueChange = { model = it; variant = "" }, placeholder = "Select Kia model",
+                                            modifier = Modifier.fillMaxWidth().clickable(enabled = isEditing) { modelMenuExpanded = true },
+                                            height = 52.dp, fontSize = 15.sp, background = c.surface2,
+                                            forceUppercase = false, readOnly = true
+                                        )
+                                        androidx.compose.material3.DropdownMenu(
+                                            expanded = modelMenuExpanded && isEditing,
+                                            onDismissRequest = { modelMenuExpanded = false },
+                                            modifier = Modifier.heightIn(max = 320.dp)
+                                        ) {
+                                            KiaCatalog.models.keys.forEach { option ->
+                                                androidx.compose.material3.DropdownMenuItem(
+                                                    text = { Text(option) },
+                                                    onClick = { model = option; variant = ""; modelMenuExpanded = false }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text("VARIANT / TRIM", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                                    PillField(
-                                        value = variant, onValueChange = { variant = it }, placeholder = "Variant",
-                                        modifier = Modifier.fillMaxWidth(), height = 52.dp, fontSize = 15.sp,
-                                        background = c.surface2, forceUppercase = false, readOnly = !isEditing
-                                    )
+                                    Box {
+                                        PillField(
+                                            value = variant, onValueChange = { variant = it }, placeholder = "Select variant",
+                                            modifier = Modifier.fillMaxWidth().clickable(enabled = isEditing && model.isNotBlank()) { variantMenuExpanded = true },
+                                            height = 52.dp, fontSize = 15.sp, background = c.surface2,
+                                            forceUppercase = false, readOnly = true
+                                        )
+                                        androidx.compose.material3.DropdownMenu(
+                                            expanded = variantMenuExpanded && isEditing,
+                                            onDismissRequest = { variantMenuExpanded = false },
+                                            modifier = Modifier.heightIn(max = 320.dp)
+                                        ) {
+                                            KiaCatalog.models[model]?.forEach { option ->
+                                                androidx.compose.material3.DropdownMenuItem(
+                                                    text = { Text(option) },
+                                                    onClick = { variant = option; variantMenuExpanded = false }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                                 if (editError.isNotBlank()) {
                                     Text(editError, color = c.error, fontSize = 12.sp, fontWeight = FontWeight.Medium)
