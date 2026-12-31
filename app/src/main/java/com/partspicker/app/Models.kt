@@ -39,3 +39,21 @@ data class PendingConflict(
 )
 
 enum class ThemeMode { AUTO, LIGHT, DARK }
+
+
+/** Built-in Kia model and trim catalog used by the database's vehicle selector. */
+object KiaCatalog {
+    val models: Map<String, List<String>> = linkedMapOf(
+        "SELTOS" to listOf("HTE", "HTE(O)", "HTK", "HTK(O)", "HTX", "HTX(A)", "GTX", "GTX(A)", "GTX(O)", "X-Line", "X-Line(A)", "X-Line(O)"),
+        "SONET" to listOf("HTE", "HTE(O)", "HTK", "HTK(O)", "HTK+", "HTK+(O)", "HTX", "GTX+", "X-Line"),
+        "SYROS" to listOf("HTE", "HTE(O)", "HTK EX", "HTK+", "HTK+(O)", "HTX", "HTX(O)"),
+        "SYROS EV" to listOf("HTK", "HTK Plus", "HTX", "HTK Plus ER", "HTX ER", "HTX Plus ER", "X-Line ER"),
+        "SORENTO" to listOf("HTE", "HTE(O)", "HTK", "HTK(A)", "HTX", "HTX(A)"),
+        "CARENS" to listOf("Premium(O) · Petrol", "Premium(O) · CNG", "Premium(O) · Diesel Manual"),
+        "CARENS CLAVIS" to listOf("HTE", "HTE(O)", "HTK", "HTK+", "HTK+(O)", "HTX", "HTX+"),
+        "CARENS CLAVIS EV" to listOf("HTK Plus", "HTX", "HTX ER", "HTX Plus ER"),
+        "CARNIVAL" to listOf("Limousine Plus · Diesel Automatic"),
+        "EV6" to listOf("GT-Line AWD"),
+        "EV9" to listOf("GT-Line AWD")
+    )
+}
