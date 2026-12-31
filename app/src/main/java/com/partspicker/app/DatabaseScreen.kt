@@ -270,6 +270,63 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                     }
                 }
 
+                item(key = "vehicle-model-browser") {
+                    var expandedFamily by rememberSaveable { mutableStateOf("") }
+                    var expandedModel by rememberSaveable { mutableStateOf("") }
+                    Column(
+                        Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                            .clip(Radius).background(c.surface2).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text("VEHICLE MODEL INDEX", color = c.text, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                        Text("Browse saved part numbers by model and variant.", color = c.muted, fontSize = 11.sp)
+                        KiaCatalog.families.forEach { (family, modelNames) ->
+                            val familyCount = matches.count { it.model in modelNames }
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                    .clickable { expandedFamily = if (expandedFamily == family) "" else family; expandedModel = "" }
+                                    .padding(vertical = 7.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(family, Modifier.weight(1f), color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${familyCount} parts", color = c.muted, fontSize = 11.sp)
+                                Icon(if (expandedFamily == family) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = null, tint = c.muted)
+                            }
+                            if (expandedFamily == family) {
+                                modelNames.forEach { modelName ->
+                                    val modelParts = matches.filter { it.model == modelName }
+                                    Column(Modifier.fillMaxWidth().padding(start = 10.dp)) {
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                                .clickable { expandedModel = if (expandedModel == modelName) "" else modelName }
+                                                .padding(vertical = 7.dp, horizontal = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(modelName, Modifier.weight(1f), color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("${modelParts.size}", color = c.muted, fontSize = 11.sp)
+                                            Icon(if (expandedModel == modelName) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                                contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp))
+                                        }
+                                        if (expandedModel == modelName) {
+                                            val byVariant = modelParts.groupBy { it.variant.ifBlank { "Unspecified variant" } }
+                                            if (byVariant.isEmpty()) {
+                                                Text("No parts assigned.", Modifier.padding(start = 8.dp, bottom = 6.dp), color = c.muted, fontSize = 11.sp)
+                                            } else byVariant.forEach { (trim, saved) ->
+                                                Text(trim, Modifier.padding(start = 10.dp, top = 3.dp), color = c.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                saved.forEach { savedPart ->
+                                                    Text(savedPart.partNumber, Modifier.padding(start = 20.dp, top = 2.dp, bottom = 2.dp),
+                                                        color = c.muted, fontSize = 11.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item(key = "database-list-heading") {
                     Column(
                         Modifier.padding(horizontal = 22.dp),
@@ -436,7 +493,11 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                             value = model, onValueChange = { model = it; variant = "" }, placeholder = "Select Kia model",
                                             modifier = Modifier.fillMaxWidth().clickable(enabled = isEditing) { modelMenuExpanded = true },
                                             height = 52.dp, fontSize = 15.sp, background = c.surface2,
-                                            forceUppercase = false, readOnly = true
+                                            forceUppercase = false, readOnly = true,
+                                            trailing = {
+                                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Choose vehicle model",
+                                                    tint = c.muted, modifier = Modifier.size(22.dp))
+                                            }
                                         )
                                         androidx.compose.material3.DropdownMenu(
                                             expanded = modelMenuExpanded && isEditing,
@@ -459,7 +520,12 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                             value = variant, onValueChange = { variant = it }, placeholder = "Select variant",
                                             modifier = Modifier.fillMaxWidth().clickable(enabled = isEditing && model.isNotBlank()) { variantMenuExpanded = true },
                                             height = 52.dp, fontSize = 15.sp, background = c.surface2,
-                                            forceUppercase = false, readOnly = true
+                                            forceUppercase = false, readOnly = true,
+                                            trailing = {
+                                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Choose vehicle variant",
+                                                    tint = if (model.isBlank()) c.muted.copy(alpha = 0.45f) else c.muted,
+                                                    modifier = Modifier.size(22.dp))
+                                            }
                                         )
                                         androidx.compose.material3.DropdownMenu(
                                             expanded = variantMenuExpanded && isEditing,
