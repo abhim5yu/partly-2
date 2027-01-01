@@ -586,6 +586,7 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         storage.saveParts(parts)
         upsertDatabasePart(p.partNumber, markUsed = true)
         formError = ""
+        formSuccess = "Added ${p.partNumber} to ${p.location}."
         resetFormAfterAdd(p.location)
     }
 
