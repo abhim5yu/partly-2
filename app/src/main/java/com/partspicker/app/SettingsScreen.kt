@@ -1,5 +1,7 @@
 package com.partspicker.app
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -186,9 +189,30 @@ fun SettingsScreen(
 private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit) {
     val c = LocalAppColors.current
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var importText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
+    val jsonFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val content = context.contentResolver.openInputStream(uri)
+                    ?.bufferedReader()
+                    ?.use { it.readText() }
+                if (content.isNullOrBlank()) {
+                    status = "The selected file is empty or could not be read."
+                } else {
+                    importText = content
+                    status = "File loaded. Check the detected rows below."
+                    showPreview = false
+                }
+            } catch (error: Exception) {
+                status = "Could not read file: ${error.localizedMessage ?: "unknown error"}"
+            }
+        }
+    }
     val rows = remember(importText) { parseAiImportText(importText) }
     val validRows = rows.filter { it.partNumber.isNotBlank() }
 
@@ -239,13 +263,20 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         } })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Paste import text", onClick = {
-                        val pasted = clipboard.getText()?.text.orEmpty()
-                        if (pasted.isNotBlank()) { importText = pasted; status = ""; showPreview = false } else status = "Clipboard is empty."
+                    PillButton("Choose JSON file", onClick = {
+                        jsonFilePicker.launch(arrayOf("application/json", "text/plain", "*/*"))
                     }, modifier = Modifier.weight(1f))
-                    PillButton("Clear import", onClick = { importText = ""; status = ""; showPreview = false },
-                        modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
+                    PillButton("Paste text", onClick = {
+                        val pasted = clipboard.getText()?.text.orEmpty()
+                        if (pasted.isNotBlank()) {
+                            importText = pasted
+                            status = ""
+                            showPreview = false
+                        } else status = "Clipboard is empty."
+                    }, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
                 }
+                PillButton("Clear import", onClick = { importText = ""; status = ""; showPreview = false },
+                    modifier = Modifier.fillMaxWidth(), container = c.surface2, content = c.text)
                 Text("${validRows.size} valid rows • ${rows.size} detected • ${rows.size - validRows.size} invalid", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 PillButton("Review import", onClick = { showPreview = validRows.isNotEmpty(); status = if (validRows.isEmpty()) "No valid import rows found." else "" },
                     modifier = Modifier.fillMaxWidth(), enabled = validRows.isNotEmpty())
