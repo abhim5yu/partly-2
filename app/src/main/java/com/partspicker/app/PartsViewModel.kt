@@ -846,49 +846,72 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         val partList = parts.toMutableList()
         val savedList = savedParts.toMutableList()
         val locationList = locations.toMutableList()
+
+        // Index existing records once so large catalogue imports stay linear-time.
+        val savedIndex = HashMap<String, Int>(savedList.size * 2)
+        savedList.forEachIndexed { index, item -> savedIndex.putIfAbsent(key(item.partNumber), index) }
+        val assignments = HashSet<String>(partList.size * 2)
+        val occupiedLocations = HashSet<String>(partList.size * 2)
+        partList.forEach { item ->
+            val pnKey = key(item.partNumber)
+            val locKey = locationKey(item.location)
+            assignments.add("$pnKey|$locKey")
+            occupiedLocations.add(locKey)
+        }
+        val locationIndex = HashMap<String, Int>(locationList.size * 2)
+        locationList.forEachIndexed { index, item -> locationIndex.putIfAbsent(locationKey(item.value), index) }
+
         var partsAdded = 0
         var namesUpdated = 0
         var locationsAdded = 0
         var newLocations = 0
         var conflictsSkipped = 0
+
         rows.forEach { row ->
             val pn = row.partNumber.trim()
             if (pn.isBlank()) return@forEach
             val pnKey = key(pn)
-            val existingSavedIndex = savedList.indexOfFirst { key(it.partNumber) == pnKey }
-            if (existingSavedIndex < 0) {
+            val existingSavedIndex = savedIndex[pnKey]
+            if (existingSavedIndex == null) {
+                savedIndex[pnKey] = savedList.size
                 savedList.add(SavedPart(partNumber = pn, name = row.partName.trim(), price = row.price.trim()))
                 partsAdded++
-            } else if ((row.partName.isNotBlank() && savedList[existingSavedIndex].name != row.partName.trim()) || (row.price.isNotBlank() && savedList[existingSavedIndex].price != row.price.trim())) {
-                savedList[existingSavedIndex] = savedList[existingSavedIndex].copy(
-                    name = row.partName.trim().ifBlank { savedList[existingSavedIndex].name },
-                    price = row.price.trim().ifBlank { savedList[existingSavedIndex].price }, editedAt = System.currentTimeMillis()
-                )
-                namesUpdated++
+            } else {
+                val old = savedList[existingSavedIndex]
+                if ((row.partName.isNotBlank() && old.name != row.partName.trim()) ||
+                    (row.price.isNotBlank() && old.price != row.price.trim())) {
+                    savedList[existingSavedIndex] = old.copy(
+                        name = row.partName.trim().ifBlank { old.name },
+                        price = row.price.trim().ifBlank { old.price },
+                        editedAt = System.currentTimeMillis()
+                    )
+                    namesUpdated++
+                }
             }
+
             val loc = row.location.trim()
             if (loc.isNotBlank()) {
-                if (locationList.none { locationKey(it.value) == locationKey(loc) }) {
+                val locKey = locationKey(loc)
+                if (locationIndex[locKey] == null) {
+                    locationIndex[locKey] = locationList.size
                     locationList.add(LocationItem(PartsLogic.makeId(), loc, "Other locations"))
                     newLocations++
                 }
-                val assignmentExists = partList.any {
-                    key(it.partNumber) == pnKey && locationKey(it.location) == locationKey(loc)
-                }
-                val restricted = locationList.firstOrNull {
-                    locationKey(it.value) == locationKey(loc)
-                }?.singlePartOnly == true
-                val conflictingOccupant = partList.any {
-                    locationKey(it.location) == locationKey(loc) && key(it.partNumber) != pnKey
-                }
-                if (!assignmentExists && restricted && conflictingOccupant) {
-                    conflictsSkipped++
-                } else if (!assignmentExists) {
-                    partList.add(Part(PartsLogic.makeId(), pn, loc))
-                    locationsAdded++
+                val assignmentKey = "$pnKey|$locKey"
+                if (assignmentKey !in assignments) {
+                    val restricted = locationList[locationIndex.getValue(locKey)].singlePartOnly
+                    if (restricted && locKey in occupiedLocations) {
+                        conflictsSkipped++
+                    } else {
+                        partList.add(Part(PartsLogic.makeId(), pn, loc))
+                        assignments.add(assignmentKey)
+                        occupiedLocations.add(locKey)
+                        locationsAdded++
+                    }
                 }
             }
         }
+
         if (partsAdded > 0 || namesUpdated > 0) {
             savedParts = savedList
             storage.saveSavedParts(savedParts)
