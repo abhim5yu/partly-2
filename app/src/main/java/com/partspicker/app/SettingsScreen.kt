@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -326,23 +328,31 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
 
     if (showPreview) {
         var editedRows by remember(validRows) { mutableStateOf(validRows.toList()) }
-        var selected by remember(validRows) { mutableStateOf(editedRows.indices.toSet()) }
+        val existingPartKeys = remember(vm.savedParts, vm.parts) {
+            (vm.savedParts.map { it.partNumber } + vm.parts.map { it.partNumber })
+                .map { it.trim().uppercase().replace(Regex("\\\\s+"), "") }.toSet()
+        }
+        val newRowIndices = remember(editedRows, existingPartKeys) {
+            editedRows.indices.filter { index ->
+                editedRows[index].partNumber.trim().uppercase().replace(Regex("\\\\s+"), "") !in existingPartKeys
+            }.toSet()
+        }
+        var selected by remember(validRows, existingPartKeys) { mutableStateOf(newRowIndices) }
         val locationContents = remember(vm.parts) { vm.parts.groupBy { it.location.trim().replace(Regex("\\\\s+"), "").lowercase() } }
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("Review import", color = c.text, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("${selected.size} of ${editedRows.size} selected", color = c.muted, fontSize = 13.sp)
+                            Text("${selected.size} selected • ${newRowIndices.size} new • ${editedRows.size - newRowIndices.size} already in app", color = c.muted, fontSize = 11.sp)
                             PillButton(
-                                if (selected.size == editedRows.size) "Deselect all" else "Select all",
+                                if (selected == newRowIndices) "Deselect all" else "Select new",
                                 onClick = {
-                                    selected = if (selected.size == editedRows.size) emptySet()
-                                    else editedRows.indices.toSet()
+                                    selected = if (selected == newRowIndices) emptySet() else newRowIndices
                                 },
                                 container = c.surface2, content = c.text,
                                 height = 32.dp, fontSize = 12.sp, horizontalPadding = 12.dp
@@ -359,6 +369,9 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                     HorizontalDivider(color = c.line)
                     LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
                         itemsIndexed(editedRows) { index, row ->
+                            val rowKey = row.partNumber.trim().uppercase().replace(Regex("\\\\s+"), "")
+                            val alreadyExists = rowKey in existingPartKeys
+                            val rowTextColor = if (alreadyExists) c.muted else c.text
                             val occupants = row.location.trim().takeIf { it.isNotBlank() }?.let { locationContents[it.lowercase()].orEmpty() }
                                 .orEmpty().map { it.partNumber }.distinct().filterNot { it.equals(row.partNumber, ignoreCase = true) }
                             Row(Modifier.fillMaxWidth().horizontalScroll(horizontal).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -367,19 +380,20 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                                     BasicTextField(value = row.partNumber, onValueChange = { value ->
                                         editedRows = editedRows.toMutableList().also { it[index] = row.copy(partNumber = value) }
                                     }, modifier = Modifier.fillMaxWidth(),
-                                        textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                                        textStyle = androidx.compose.ui.text.TextStyle(color = rowTextColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
                                         cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
+                                    if (alreadyExists) Text("ALREADY IN APP", color = c.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     if (occupants.isNotEmpty()) Text(occupants.joinToString(", "), color = c.muted, fontSize = 10.sp, lineHeight = 13.sp)
                                 }
                                 BasicTextField(value = row.location, onValueChange = { value ->
                                     editedRows = editedRows.toMutableList().also { it[index] = row.copy(location = value) }
                                 }, modifier = Modifier.width(142.dp).padding(horizontal = 8.dp),
-                                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = rowTextColor, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
                                     cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
                                 BasicTextField(value = row.partName, onValueChange = { value ->
                                     editedRows = editedRows.toMutableList().also { it[index] = row.copy(partName = value) }
                                 }, modifier = Modifier.width(150.dp).padding(horizontal = 8.dp),
-                                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 12.sp),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = rowTextColor, fontSize = 12.sp),
                                     cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
                                 val isSelected = index in selected
                                 Box(
