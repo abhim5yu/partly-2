@@ -92,8 +92,11 @@ private data class ListRow(
  */
 private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedParts: List<SavedPart>, query: String): Pair<List<ListRow>, Boolean> {
     val q = query.trim().lowercase()
+    // Build the lookup once. A linear savedParts scan for every inventory row made
+    // opening and filtering large catalogues quadratic.
+    val savedByPartNumber = savedParts.associateBy { it.partNumber.lowercase() }
     val matchingParts = parts.filter { part ->
-        val saved = savedParts.firstOrNull { it.partNumber.equals(part.partNumber, true) }
+        val saved = savedByPartNumber[part.partNumber.lowercase()]
         q.isEmpty() || part.partNumber.contains(q, true) || part.location.contains(q, true) ||
             saved?.name?.contains(q, true) == true || saved?.model?.contains(q, true) == true ||
             saved?.variant?.contains(q, true) == true || saved?.price?.contains(q, true) == true
@@ -147,18 +150,23 @@ fun MainScreen(
     var sortMenu by remember { mutableStateOf(false) }
     val (inventoryRows, grouped) = remember(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) }
     val query = vm.searchQuery.trim()
-    val baseRows = (inventoryRows + vm.savedParts.filterNot { saved -> vm.parts.any { it.partNumber.equals(saved.partNumber, true) } }
+    val savedByPartNumber = remember(vm.savedParts) { vm.savedParts.associateBy { it.partNumber.lowercase() } }
+    val partById = remember(vm.parts) { vm.parts.associateBy { it.id } }
+    val assignedPartNumbers = remember(vm.parts) { vm.parts.mapTo(HashSet()) { it.partNumber.lowercase() } }
+    val baseRows = (inventoryRows + vm.savedParts.filterNot { saved -> saved.partNumber.lowercase() in assignedPartNumbers }
         .filter { saved -> query.isBlank() || saved.partNumber.contains(query, true) || saved.name.contains(query, true) || saved.model.contains(query, true) || saved.variant.contains(query, true) || saved.price.contains(query, true) }
         .map { saved -> ListRow(null, saved.partNumber, "", "", 0, false) })
         .filter { row -> row.isEmpty || row.location.isNotBlank() }
-    val rows = remember(baseRows, vm.savedParts, sortMode, ascending) {
+    val rows = remember(baseRows, savedByPartNumber, partById, sortMode, ascending) {
         val comparator = Comparator<ListRow> { a, b ->
+            val savedA = savedByPartNumber[a.partNumber.lowercase()]
+            val savedB = savedByPartNumber[b.partNumber.lowercase()]
             val result = when (sortMode) {
-                "Name" -> (vm.savedParts.firstOrNull { it.partNumber.equals(a.partNumber, true) }?.name.orEmpty()).compareTo(vm.savedParts.firstOrNull { it.partNumber.equals(b.partNumber, true) }?.name.orEmpty(), true)
-                "Import time" -> (vm.savedParts.firstOrNull { it.partNumber.equals(a.partNumber, true) }?.addedAt ?: 0L).compareTo(vm.savedParts.firstOrNull { it.partNumber.equals(b.partNumber, true) }?.addedAt ?: 0L)
+                "Name" -> savedA?.name.orEmpty().compareTo(savedB?.name.orEmpty(), true)
+                "Import time" -> (savedA?.addedAt ?: 0L).compareTo(savedB?.addedAt ?: 0L)
                 "Recently updated" -> {
-                    fun activity(row: ListRow): Long = row.partId?.let { id -> vm.parts.firstOrNull { it.id == id }?.activityAt }
-                        ?: vm.savedParts.firstOrNull { it.partNumber.equals(row.partNumber, true) }?.activityAt ?: 0L
+                    fun activity(row: ListRow): Long = row.partId?.let { id -> partById[id]?.activityAt }
+                        ?: savedByPartNumber[row.partNumber.lowercase()]?.activityAt ?: 0L
                     activity(a).compareTo(activity(b))
                 }
                 "Part number" -> PartsLogic.naturalOrder.compare(a.partNumber, b.partNumber)
