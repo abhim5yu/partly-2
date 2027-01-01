@@ -945,13 +945,14 @@ private fun PartRow(
                 ) {
                     Text(
                         (partName ?: "—").replace("\n", " ").replace("\r", " ").trim(),
+                        Modifier.horizontalScroll(rememberScrollState()),
                         color = if (partName != null) c.muted else c.muted.copy(alpha = 0.65f),
                         fontWeight = FontWeight.Medium,
                         fontSize = if (compact) 11.sp else 12.sp,
                         lineHeight = 15.sp,
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Visible
                     )
                     if (compact && modelAndVariant.isNotBlank()) {
                         Text(modelAndVariant, color = c.muted.copy(alpha = 0.8f),
