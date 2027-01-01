@@ -41,6 +41,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var locationInput by mutableStateOf("")
     var locationLocked by mutableStateOf(false)
     var formError by mutableStateOf("")
+    var formSuccess by mutableStateOf("")
     var focusPartTick by mutableIntStateOf(0); private set
     var locationEntryTick by mutableIntStateOf(0); private set
 
@@ -420,6 +421,7 @@ ${org.json.JSONArray(numbers).toString(2)}"""
     // ---------------- Parts ----------------
 
     fun addPart() {
+        formSuccess = ""
         val pn = partNumberInput.trim()
         val loc = locationInput.trim()
         if (pn.isEmpty() || loc.isEmpty()) {
@@ -488,6 +490,8 @@ ${org.json.JSONArray(numbers).toString(2)}"""
         upsertDatabasePart(pn, markUsed = true)
         parts = parts + Part(PartsLogic.makeId(), pn, loc)
         storage.saveParts(parts)
+        formError = ""
+        formSuccess = "Added $pn to $loc."
         resetFormAfterAdd(loc)
     }
 
