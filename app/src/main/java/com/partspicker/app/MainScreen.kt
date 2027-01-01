@@ -795,6 +795,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
             )
 
             StatusText(vm.formError, c.error)
+            StatusText(vm.formSuccess, c.accent)
 
             if (showSuggestions) {
                 Column(
