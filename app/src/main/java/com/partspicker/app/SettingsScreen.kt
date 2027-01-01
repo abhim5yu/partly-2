@@ -56,6 +56,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -229,8 +230,21 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
             }
         }
     }
-    val rows = remember(importText) { parseAiImportText(importText) }
-    val validRows = rows.filter { it.partNumber.isNotBlank() }
+    var rows by remember { mutableStateOf<List<AiImportRow>>(emptyList()) }
+    var parsing by remember { mutableStateOf(false) }
+    LaunchedEffect(importText) {
+        if (importText.isBlank()) {
+            rows = emptyList()
+            parsing = false
+        } else {
+            parsing = true
+            val source = importText
+            val parsed = withContext(Dispatchers.Default) { parseAiImportText(source) }
+            if (source == importText) rows = parsed
+            parsing = false
+        }
+    }
+    val validRows = remember(rows) { rows.filter { it.partNumber.isNotBlank() } }
 
     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RadiusXl).background(c.surface).lift(RadiusXl)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onToggle).padding(horizontal = 18.dp, vertical = 16.dp),
@@ -293,9 +307,9 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                 }
                 PillButton("Clear import", onClick = { importText = ""; status = ""; showPreview = false },
                     modifier = Modifier.fillMaxWidth(), container = c.surface2, content = c.text)
-                Text("${validRows.size} valid rows • ${rows.size} detected • ${rows.size - validRows.size} invalid", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(if (parsing) "Preparing import rows…" else "${validRows.size} valid rows • ${rows.size} detected • ${rows.size - validRows.size} invalid", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 PillButton("Review import", onClick = { showPreview = validRows.isNotEmpty(); status = if (validRows.isEmpty()) "No valid import rows found." else "" },
-                    modifier = Modifier.fillMaxWidth(), enabled = validRows.isNotEmpty())
+                    modifier = Modifier.fillMaxWidth(), enabled = validRows.isNotEmpty() && !parsing)
                 if (status.isNotBlank()) Text(status, color = c.success, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
