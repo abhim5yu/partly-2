@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 /**
  * A row in the home table. Either a real saved part (isEmpty = false, partId set),
@@ -137,6 +140,7 @@ fun MainScreen(
     var showModelCodes by remember { mutableStateOf(false) }
     val c = LocalAppColors.current
     val context = LocalContext.current
+    val scrollScope = rememberCoroutineScope()
     rememberPartCatalogLoaded()
     var sortMode by remember { mutableStateOf("Location") }
     var ascending by remember { mutableStateOf(true) }
@@ -426,6 +430,22 @@ fun MainScreen(
                             .background(c.surface)
                     )
                 }
+            }
+        }
+        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 18.dp, bottom = 22.dp)
+            ) {
+                IconBtn(
+                    icon = Icons.Filled.ArrowUpward,
+                    desc = "Scroll to top",
+                    onClick = { scrollScope.launch { listState.animateScrollToItem(0) } },
+                    tint = c.onAccent,
+                    background = c.accent,
+                    size = 52.dp
+                )
             }
         }
         }
