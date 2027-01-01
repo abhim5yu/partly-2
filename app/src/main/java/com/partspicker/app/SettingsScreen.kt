@@ -207,6 +207,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     var importText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
+    var importInProgress by remember { mutableStateOf(false) }
     val importFilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -282,15 +283,23 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                 }
                 val horizontal = rememberScrollState()
                 val vertical = rememberScrollState()
-                Box(Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 145.dp).clip(Radius).background(c.surface2).padding(10.dp).verticalScroll(vertical)) {
-                    BasicTextField(value = importText, onValueChange = { importText = it; status = ""; showPreview = false },
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(horizontal),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
-                        decorationBox = { inner -> Box {
-                            if (importText.isEmpty()) Text("Paste AI-generated JSON or partnumber | location text here…", color = c.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
-                            inner()
-                        } })
+                Box(Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 145.dp).clip(Radius).background(c.surface2).padding(10.dp)) {
+                    if (importText.length > 12000) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(vertical)) {
+                            Text("Large import loaded", color = c.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("${importText.length} characters. The full file is retained for parsing; only this short preview is displayed to keep the screen responsive.", color = c.muted, fontSize = 12.sp)
+                            Text(importText.take(700).replace("\\n", " ") + "…", color = c.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    } else {
+                        BasicTextField(value = importText, onValueChange = { importText = it; status = ""; showPreview = false },
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(horizontal).verticalScroll(vertical),
+                            textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                            decorationBox = { inner -> Box {
+                                if (importText.isEmpty()) Text("Paste AI-generated JSON or partnumber | location text here…", color = c.muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                                inner()
+                            } })
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton("Choose file", onClick = {
@@ -309,7 +318,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                     modifier = Modifier.fillMaxWidth(), container = c.surface2, content = c.text)
                 Text(if (parsing) "Preparing import rows…" else "${validRows.size} valid rows • ${rows.size} detected • ${rows.size - validRows.size} invalid", color = c.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 PillButton("Review import", onClick = { showPreview = validRows.isNotEmpty(); status = if (validRows.isEmpty()) "No valid import rows found." else "" },
-                    modifier = Modifier.fillMaxWidth(), enabled = validRows.isNotEmpty() && !parsing)
+                    modifier = Modifier.fillMaxWidth(), enabled = validRows.isNotEmpty() && !parsing && !importInProgress)
                 if (status.isNotBlank()) Text(status, color = c.success, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -402,14 +411,24 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                 Row(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton("Cancel", onClick = { showPreview = false }, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
-                    PillButton("Import ${selected.size}", onClick = {
+                    PillButton(if (importInProgress) "Importing…" else "Import ${selected.size}", onClick = {
                         val chosenRows = editedRows.filterIndexed { index, _ -> index in selected }
-                        val result = vm.importAiParts(chosenRows)
-                        status = "${result.partsAdded} parts added, ${result.namesUpdated} names updated, ${result.locationsAdded} location assignments added, ${result.newLocations} locations created." +
-                            if (result.conflictsSkipped > 0) " ${result.conflictsSkipped} assignments skipped because those locations allow only one part number." else ""
-                        importText = ""; showPreview = false
+                        importInProgress = true
+                        scope.launch {
+                            try {
+                                val result = vm.importAiParts(chosenRows)
+                                status = "${result.partsAdded} parts added, ${result.namesUpdated} names updated, ${result.locationsAdded} location assignments added, ${result.newLocations} locations created." +
+                                    if (result.conflictsSkipped > 0) " ${result.conflictsSkipped} assignments skipped because those locations allow only one part number." else ""
+                                importText = ""
+                                showPreview = false
+                            } catch (error: Exception) {
+                                status = "Import failed: ${error.localizedMessage ?: "unknown error"}"
+                            } finally {
+                                importInProgress = false
+                            }
+                        }
                     }, modifier = Modifier.weight(1f),
-                        enabled = selected.isNotEmpty() && editedRows.filterIndexed { index, row -> index in selected }.all { it.partNumber.isNotBlank() })
+                        enabled = !importInProgress && selected.isNotEmpty() && editedRows.filterIndexed { index, row -> index in selected }.all { it.partNumber.isNotBlank() })
                 }
             }
         }
