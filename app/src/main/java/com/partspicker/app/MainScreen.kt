@@ -186,6 +186,11 @@ fun MainScreen(
             try { partFocus.requestFocus() } catch (_: Exception) { }
         }
     }
+    LaunchedEffect(vm.formSuccess) {
+        if (vm.formSuccess.isNotBlank()) {
+            Toast.makeText(context, vm.formSuccess, Toast.LENGTH_SHORT).show()
+        }
+    }
     LaunchedEffect(Unit) {
         vm.checkForUpdate(BuildConfig.VERSION_NAME)
     }
