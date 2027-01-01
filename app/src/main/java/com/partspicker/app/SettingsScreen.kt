@@ -1,5 +1,16 @@
 package com.partspicker.app
 
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -50,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -190,23 +202,27 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
     val c = LocalAppColors.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var importText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var showPreview by remember { mutableStateOf(false) }
-    val jsonFilePicker = rememberLauncherForActivityResult(
+    val importFilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
+        if (uri != null) scope.launch {
+            status = "Reading file…"
+            showPreview = false
             try {
-                val content = context.contentResolver.openInputStream(uri)
-                    ?.bufferedReader()
-                    ?.use { it.readText() }
-                if (content.isNullOrBlank()) {
-                    status = "The selected file is empty or could not be read."
-                } else {
+                val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+                val pdf = mime == "application/pdf" || uri.lastPathSegment.orEmpty().substringAfterLast(".", "").equals("pdf", true)
+                val content = withContext(Dispatchers.IO) {
+                    if (pdf) extractPdfTextWithOcr(context, uri)
+                    else context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }
+                if (content.isNullOrBlank()) status = if (pdf) "No readable text found in this PDF." else "The selected file is empty or unreadable."
+                else {
                     importText = content
-                    status = "File loaded. Check the detected rows below."
-                    showPreview = false
+                    status = if (pdf) "PDF scanned. Review the detected rows." else "File loaded. Review the detected rows."
                 }
             } catch (error: Exception) {
                 status = "Could not read file: ${error.localizedMessage ?: "unknown error"}"
@@ -221,7 +237,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("AI Import", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Paste AI JSON or part number | location rows", color = c.muted, fontSize = 12.sp)
+                Text("Import JSON, CSV, text or PDF", color = c.muted, fontSize = 12.sp)
             }
             Box(Modifier.size(26.dp).clip(CircleShape).background(if (open) c.accent else c.surface2), contentAlignment = Alignment.Center) {
                 Text(if (open) "–" else "+", color = if (open) c.onAccent else c.muted, fontSize = 16.sp)
@@ -263,8 +279,8 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         } })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Choose JSON file", onClick = {
-                        jsonFilePicker.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    PillButton("Choose file", onClick = {
+                        importFilePicker.launch(arrayOf("application/json", "text/plain", "text/csv", "application/pdf", "text/xml", "application/xml", "*/*"))
                     }, modifier = Modifier.weight(1f))
                     PillButton("Paste text", onClick = {
                         val pasted = clipboard.getText()?.text.orEmpty()
@@ -417,6 +433,34 @@ Rules:
 
 data class AiImportRow(val partNumber: String, val location: String, val partName: String, val price: String = "")
 
+private fun extractPdfTextWithOcr(context: android.content.Context, uri: android.net.Uri): String {
+    val file = File.createTempFile("partly-import-", ".pdf", context.cacheDir)
+    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    try {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        } ?: return ""
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { renderer ->
+                val pages = mutableListOf<String>()
+                for (index in 0 until renderer.pageCount) {
+                    renderer.openPage(index).use { page ->
+                        val scale = minOf(2.0, 1800.0 / maxOf(page.width, page.height).toDouble()).coerceAtLeast(1.0)
+                        val bitmap = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+                        try {
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            pages += Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0))).text
+                        } finally { bitmap.recycle() }
+                    }
+                }
+                return pages.joinToString("\n")
+            }
+        }
+    } finally {
+        recognizer.close()
+        file.delete()
+    }
+}
 internal fun parseAiImportText(text: String): List<AiImportRow> {
     fun value(obj: org.json.JSONObject, vararg keys: String): String {
         val wanted = keys.map { it.lowercase() }.toSet()
