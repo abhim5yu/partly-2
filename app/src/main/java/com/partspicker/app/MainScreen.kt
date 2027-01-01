@@ -149,6 +149,13 @@ fun MainScreen(
     var ascending by remember { mutableStateOf(true) }
     var sortMenu by remember { mutableStateOf(false) }
     val (inventoryRows, grouped) = remember(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) }
+    val totalPartCount = remember(vm.parts, vm.savedParts) {
+        (vm.savedParts.asSequence().map { it.partNumber } + vm.parts.asSequence().map { it.partNumber })
+            .map { it.trim().replace(Regex("\\\\s+"), "").uppercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+            .size
+    }
     val query = vm.searchQuery.trim()
     val savedByPartNumber = remember(vm.savedParts) { vm.savedParts.associateBy { it.partNumber.lowercase() } }
     val partById = remember(vm.parts) { vm.parts.associateBy { it.id } }
@@ -361,7 +368,7 @@ fun MainScreen(
             }
 
             if (!searching) {
-                item(key = "bento") { Bento(vm.parts.size, vm.locations.size, vm.modelCodes.size, onOpenDatabase, onOpenLocations) { showModelCodes = true } }
+                item(key = "bento") { Bento(totalPartCount, vm.locations.size, vm.modelCodes.size, onOpenDatabase, onOpenLocations) { showModelCodes = true } }
 
                 if (dupCount > 0) {
                     item(key = "dup") { DupAlert(dupCount) { vm.showDupView = true } }
