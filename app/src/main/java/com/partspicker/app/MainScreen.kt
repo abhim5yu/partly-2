@@ -163,7 +163,7 @@ fun MainScreen(
     val baseRows = (inventoryRows + vm.savedParts.filterNot { saved -> saved.partNumber.lowercase() in assignedPartNumbers }
         .filter { saved -> query.isBlank() || saved.partNumber.contains(query, true) || saved.name.contains(query, true) || saved.model.contains(query, true) || saved.variant.contains(query, true) || saved.price.contains(query, true) }
         .map { saved -> ListRow(null, saved.partNumber, "", "", 0, false) })
-        .filter { row -> row.isEmpty || row.location.isNotBlank() }
+        .filter { row -> searching || row.isEmpty || row.location.isNotBlank() }
     val rows = remember(baseRows, savedByPartNumber, partById, sortMode, ascending) {
         val comparator = Comparator<ListRow> { a, b ->
             val savedA = savedByPartNumber[a.partNumber.lowercase()]
