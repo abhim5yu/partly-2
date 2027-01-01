@@ -157,6 +157,7 @@ fun MainScreen(
             .size
     }
     val query = vm.searchQuery.trim()
+    val searching = vm.searchQuery.isNotBlank()
     val savedByPartNumber = remember(vm.savedParts) { vm.savedParts.associateBy { it.partNumber.lowercase() } }
     val partById = remember(vm.parts) { vm.parts.associateBy { it.id } }
     val assignedPartNumbers = remember(vm.parts) { vm.parts.mapTo(HashSet()) { it.partNumber.lowercase() } }
@@ -215,7 +216,6 @@ fun MainScreen(
     }
 
     // While searching, the page collapses to just the search bar and the results.
-    val searching = vm.searchQuery.isNotBlank()
     // Offer an external image lookup only when the current search has no local result.
     val showGoogleImageSearch = searching && rows.isEmpty()
 
