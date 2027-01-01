@@ -740,9 +740,10 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                 PillField(
                     value = vm.locationInput,
                     onValueChange = { value ->
-                        vm.locationInput = value
+                        val normalizedValue = value.uppercase()
+                        vm.locationInput = normalizedValue
                         dismissed = false
-                        val typedLocation = value.trim()
+                        val typedLocation = normalizedValue.trim()
                         val matchingPartNumbers = vm.parts
                             .filter { it.location.equals(typedLocation, ignoreCase = true) }
                             .map { it.partNumber }
@@ -902,7 +903,7 @@ private fun PartRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    row.location.replace(Regex("\\s+"), "").ifBlank { "—" },
+                    row.location.replace(Regex("\\s+"), "").uppercase().ifBlank { "—" },
                     Modifier.width(locationWidth).clip(RadiusS).background(c.surface2)
                         .padding(horizontal = 9.dp, vertical = 7.dp),
                     color = if (row.isEmpty) c.muted else c.accent,
