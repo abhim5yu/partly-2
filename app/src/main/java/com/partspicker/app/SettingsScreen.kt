@@ -330,11 +330,11 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
         var editedRows by remember(validRows) { mutableStateOf(validRows.toList()) }
         val existingPartKeys = remember(vm.savedParts, vm.parts) {
             (vm.savedParts.map { it.partNumber } + vm.parts.map { it.partNumber })
-                .map { it.trim().uppercase().replace(Regex("\\\\s+"), "") }.toSet()
+                .map { it.trim().uppercase().filterNot(Char::isWhitespace) }.toSet()
         }
         val newRowIndices = remember(editedRows, existingPartKeys) {
             editedRows.indices.filter { index ->
-                editedRows[index].partNumber.trim().uppercase().replace(Regex("\\\\s+"), "") !in existingPartKeys
+                editedRows[index].partNumber.trim().uppercase().filterNot(Char::isWhitespace) !in existingPartKeys
             }.toSet()
         }
         var selected by remember(validRows, existingPartKeys) { mutableStateOf(newRowIndices) }
@@ -369,7 +369,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                     HorizontalDivider(color = c.line)
                     LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
                         itemsIndexed(editedRows) { index, row ->
-                            val rowKey = row.partNumber.trim().uppercase().replace(Regex("\\\\s+"), "")
+                            val rowKey = row.partNumber.trim().uppercase().filterNot(Char::isWhitespace)
                             val alreadyExists = rowKey in existingPartKeys
                             val rowTextColor = if (alreadyExists) c.muted else c.text
                             val occupants = row.location.trim().takeIf { it.isNotBlank() }?.let { locationContents[it.lowercase()].orEmpty() }
