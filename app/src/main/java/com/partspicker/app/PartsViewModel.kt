@@ -841,90 +841,103 @@ ${org.json.JSONArray(numbers).toString(2)}"""
      * Merges AI-imported rows into the canonical part database and location inventory.
      * Existing location assignments are preserved; a blank name never erases a saved name.
      */
-    fun importAiParts(rows: List<AiImportRow>): AiImportResult {
-        fun key(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
-        val partList = parts.toMutableList()
-        val savedList = savedParts.toMutableList()
-        val locationList = locations.toMutableList()
+    suspend fun importAiParts(rows: List<AiImportRow>): AiImportResult {
+        data class ImportSnapshot(
+            val parts: List<Part>,
+            val savedParts: List<SavedPart>,
+            val locations: List<LocationItem>,
+            val result: AiImportResult
+        )
 
-        // Index existing records once so large catalogue imports stay linear-time.
-        val savedIndex = HashMap<String, Int>(savedList.size * 2)
-        savedList.forEachIndexed { index, item -> savedIndex.putIfAbsent(key(item.partNumber), index) }
-        val assignments = HashSet<String>(partList.size * 2)
-        val occupiedLocations = HashSet<String>(partList.size * 2)
-        partList.forEach { item ->
-            val pnKey = key(item.partNumber)
-            val locKey = locationKey(item.location)
-            assignments.add("$pnKey|$locKey")
-            occupiedLocations.add(locKey)
-        }
-        val locationIndex = HashMap<String, Int>(locationList.size * 2)
-        locationList.forEachIndexed { index, item -> locationIndex.putIfAbsent(locationKey(item.value), index) }
+        // Snapshot Compose state on Main, then do indexing, merging and disk writes off Main.
+        val currentParts = parts
+        val currentSavedParts = savedParts
+        val currentLocations = locations
 
-        var partsAdded = 0
-        var namesUpdated = 0
-        var locationsAdded = 0
-        var newLocations = 0
-        var conflictsSkipped = 0
+        val snapshot = withContext(Dispatchers.IO) {
+            fun key(value: String) = value.trim().uppercase().replace(Regex("\\s+"), "")
+            val partList = currentParts.toMutableList()
+            val savedList = currentSavedParts.toMutableList()
+            val locationList = currentLocations.toMutableList()
 
-        rows.forEach { row ->
-            val pn = row.partNumber.trim()
-            if (pn.isBlank()) return@forEach
-            val pnKey = key(pn)
-            val existingSavedIndex = savedIndex[pnKey]
-            if (existingSavedIndex == null) {
-                savedIndex[pnKey] = savedList.size
-                savedList.add(SavedPart(partNumber = pn, name = row.partName.trim(), price = row.price.trim()))
-                partsAdded++
-            } else {
-                val old = savedList[existingSavedIndex]
-                if ((row.partName.isNotBlank() && old.name != row.partName.trim()) ||
-                    (row.price.isNotBlank() && old.price != row.price.trim())) {
-                    savedList[existingSavedIndex] = old.copy(
-                        name = row.partName.trim().ifBlank { old.name },
-                        price = row.price.trim().ifBlank { old.price },
-                        editedAt = System.currentTimeMillis()
-                    )
-                    namesUpdated++
-                }
+            val savedIndex = HashMap<String, Int>(savedList.size * 2)
+            savedList.forEachIndexed { index, item -> savedIndex.putIfAbsent(key(item.partNumber), index) }
+            val assignments = HashSet<String>(partList.size * 2)
+            val occupiedLocations = HashSet<String>(partList.size * 2)
+            partList.forEach { item ->
+                val pnKey = key(item.partNumber)
+                val locKey = locationKey(item.location)
+                assignments.add("$pnKey|$locKey")
+                occupiedLocations.add(locKey)
             }
+            val locationIndex = HashMap<String, Int>(locationList.size * 2)
+            locationList.forEachIndexed { index, item -> locationIndex.putIfAbsent(locationKey(item.value), index) }
 
-            val loc = row.location.trim()
-            if (loc.isNotBlank()) {
-                val locKey = locationKey(loc)
-                if (locationIndex[locKey] == null) {
-                    locationIndex[locKey] = locationList.size
-                    locationList.add(LocationItem(PartsLogic.makeId(), loc, "Other locations"))
-                    newLocations++
+            var partsAdded = 0
+            var namesUpdated = 0
+            var locationsAdded = 0
+            var newLocations = 0
+            var conflictsSkipped = 0
+
+            rows.forEach { row ->
+                val pn = row.partNumber.trim()
+                if (pn.isBlank()) return@forEach
+                val pnKey = key(pn)
+                val existingSavedIndex = savedIndex[pnKey]
+                if (existingSavedIndex == null) {
+                    savedIndex[pnKey] = savedList.size
+                    savedList.add(SavedPart(partNumber = pn, name = row.partName.trim(), price = row.price.trim()))
+                    partsAdded++
+                } else {
+                    val old = savedList[existingSavedIndex]
+                    if ((row.partName.isNotBlank() && old.name != row.partName.trim()) ||
+                        (row.price.isNotBlank() && old.price != row.price.trim())) {
+                        savedList[existingSavedIndex] = old.copy(
+                            name = row.partName.trim().ifBlank { old.name },
+                            price = row.price.trim().ifBlank { old.price },
+                            editedAt = System.currentTimeMillis()
+                        )
+                        namesUpdated++
+                    }
                 }
-                val assignmentKey = "$pnKey|$locKey"
-                if (assignmentKey !in assignments) {
-                    val restricted = locationList[locationIndex.getValue(locKey)].singlePartOnly
-                    if (restricted && locKey in occupiedLocations) {
-                        conflictsSkipped++
-                    } else {
-                        partList.add(Part(PartsLogic.makeId(), pn, loc))
-                        assignments.add(assignmentKey)
-                        occupiedLocations.add(locKey)
-                        locationsAdded++
+
+                val loc = row.location.trim()
+                if (loc.isNotBlank()) {
+                    val locKey = locationKey(loc)
+                    if (locationIndex[locKey] == null) {
+                        locationIndex[locKey] = locationList.size
+                        locationList.add(LocationItem(PartsLogic.makeId(), loc, "Other locations"))
+                        newLocations++
+                    }
+                    val assignmentKey = "$pnKey|$locKey"
+                    if (assignmentKey !in assignments) {
+                        val restricted = locationList[locationIndex.getValue(locKey)].singlePartOnly
+                        if (restricted && locKey in occupiedLocations) {
+                            conflictsSkipped++
+                        } else {
+                            partList.add(Part(PartsLogic.makeId(), pn, loc))
+                            assignments.add(assignmentKey)
+                            occupiedLocations.add(locKey)
+                            locationsAdded++
+                        }
                     }
                 }
             }
+
+            if (partsAdded > 0 || namesUpdated > 0) storage.saveSavedParts(savedList)
+            if (locationsAdded > 0) storage.saveParts(partList)
+            if (newLocations > 0) storage.saveLocations(locationList)
+
+            ImportSnapshot(
+                partList, savedList, locationList,
+                AiImportResult(partsAdded, namesUpdated, locationsAdded, newLocations, conflictsSkipped)
+            )
         }
 
-        if (partsAdded > 0 || namesUpdated > 0) {
-            savedParts = savedList
-            storage.saveSavedParts(savedParts)
-        }
-        if (locationsAdded > 0) {
-            parts = partList
-            storage.saveParts(parts)
-        }
-        if (newLocations > 0) {
-            locations = locationList
-            storage.saveLocations(locations)
-        }
-        return AiImportResult(partsAdded, namesUpdated, locationsAdded, newLocations, conflictsSkipped)
+        if (snapshot.result.partsAdded > 0 || snapshot.result.namesUpdated > 0) savedParts = snapshot.savedParts
+        if (snapshot.result.locationsAdded > 0) parts = snapshot.parts
+        if (snapshot.result.newLocations > 0) locations = snapshot.locations
+        return snapshot.result
     }
 
     fun addLocations(codes: List<String>, group: String): Pair<Int, Int> {
