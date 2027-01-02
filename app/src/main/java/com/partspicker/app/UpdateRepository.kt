@@ -6,39 +6,58 @@ import java.net.URL
 
 /** Reads public release and open-PR metadata. ZIP source archives are not installable APKs. */
 class UpdateRepository {
-    fun fetchLatestRelease(): Pair<String, String> {
-        val url = URL("https://partly-parts-sync.abhim-parts-picker.workers.dev/public/latest-release")
-        val connection = url.openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "GET"
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.connectTimeout = 8000
-            connection.readTimeout = 8000
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val tag = json.optString("tag_name", "").removePrefix("v").removePrefix("V")
-            val page = json.optString(
-                "html_url",
-                "https://github.com/abhim5yu/partly-2/releases"
-            )
-            return tag to page
-        } finally {
-            connection.disconnect()
+    private fun get(url: String): String {
+        var lastNetworkError: java.io.IOException? = null
+        for (attempt in 0 until 3) {
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                try {
+                    connection.requestMethod = "GET"
+                    connection.setRequestProperty("Accept", "application/vnd.github+json")
+                    connection.connectTimeout = 10000
+                    connection.readTimeout = 10000
+                    val code = connection.responseCode
+                    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                    val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) throw IllegalStateException("Update check failed (HTTP $code).")
+                    return body
+                } finally { connection.disconnect() }
+            } catch (e: java.net.UnknownHostException) {
+                lastNetworkError = e
+            } catch (e: java.net.ConnectException) {
+                lastNetworkError = e
+            } catch (e: java.net.NoRouteToHostException) {
+                lastNetworkError = e
+            } catch (e: java.net.SocketTimeoutException) {
+                lastNetworkError = e
+            } catch (e: java.io.IOException) {
+                lastNetworkError = e
+            }
+            if (attempt < 2) {
+                try { Thread.sleep(500L shl attempt) } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IllegalStateException("Update check was interrupted.", e)
+                }
+            }
         }
+        if (lastNetworkError is java.net.UnknownHostException) {
+            throw IllegalStateException("Cannot resolve the Parts Picker Cloudflare hostname. Check your internet connection or Private DNS.", lastNetworkError)
+        }
+        throw IllegalStateException("Could not reach the Parts Picker update service. Check your network and retry.", lastNetworkError)
     }
+
+    fun fetchLatestRelease(): Pair<String, String> {
+        val json = JSONObject(get("https://partly-parts-sync.abhim-parts-picker.workers.dev/public/latest-release"))
+        val tag = json.optString("tag_name", "").removePrefix("v").removePrefix("V")
+        val page = json.optString("html_url", "https://github.com/abhim5yu/partly-2/releases")
+        return tag to page
+    }
+
     fun fetchLatestOpenPullRequest(): Pair<String, String>? {
-        val url = URL("https://partly-parts-sync.abhim-parts-picker.workers.dev/public/latest-pr")
-        val connection = url.openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "GET"
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.connectTimeout = 8000
-            connection.readTimeout = 8000
-            val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            if (array.length() == 0) return null
-            val pr = array.getJSONObject(0)
-            return pr.optString("title", "Open pull request") to pr.optString("html_url", "https://github.com/abhim5yu/partly-2/pulls")
-        } finally { connection.disconnect() }
+        val array = org.json.JSONArray(get("https://partly-parts-sync.abhim-parts-picker.workers.dev/public/latest-pr"))
+        if (array.length() == 0) return null
+        val pr = array.getJSONObject(0)
+        return pr.optString("title", "Open pull request") to pr.optString("html_url", "https://github.com/abhim5yu/partly-2/pulls")
     }
 
 }
