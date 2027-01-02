@@ -10,9 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import java.io.File
 
 /**
- * The app's own part-number -> part-name list, built from a company sheet (Full sheet view >
- * Save parts to app). Used by the Home part-number dropdown and to show the name next to a
- * saved part. Kept in its own small file so it needs no ViewModel/Storage changes.
+ * The app's saved part-number -> part-name catalogue, stored separately from SharedPreferences.
  */
 object PartCatalog {
     /** part number (UPPERCASE, no spaces) -> name */
@@ -30,7 +28,7 @@ object PartCatalog {
         val m = LinkedHashMap<String, String>()
         try {
             f.forEachLine { line ->
-                val i = line.indexOf('\t')
+                val i = line.indexOf('\\t')
                 if (i > 0) m[line.substring(0, i)] = line.substring(i + 1)
             }
         } catch (_: Exception) {
@@ -40,10 +38,53 @@ object PartCatalog {
 
     private fun key(raw: String) = raw.trim().uppercase().replace(Regex("\\s+"), "")
 
+    /** Returns the complete separately stored catalogue for inclusion in a manual backup. */
+    fun exportRaw(ctx: Context): String {
+        ensureLoaded(ctx)
+        return try {
+            val f = file(ctx)
+            if (f.exists()) f.readText() else serialize(names)
+        } catch (error: Exception) {
+            throw IllegalStateException("Could not read the saved part catalogue.", error)
+        }
+    }
+
+    /** Replaces the saved catalogue after the backup has been fully validated. */
+    fun restoreRaw(ctx: Context, raw: String) {
+        val restored = LinkedHashMap<String, String>()
+        raw.lineSequence().forEach { line ->
+            if (line.isNotEmpty()) {
+                val separator = line.indexOf('\\t')
+                require(separator > 0) { "Backup contains an invalid part catalogue entry." }
+                restored[line.substring(0, separator)] = line.substring(separator + 1)
+            }
+        }
+
+        val destination = file(ctx)
+        val temporary = File(destination.parentFile, destination.name + ".restore")
+        try {
+            temporary.writeText(raw)
+            if (destination.exists() && !destination.delete()) {
+                throw IllegalStateException("Could not replace the saved part catalogue.")
+            }
+            if (!temporary.renameTo(destination)) {
+                throw IllegalStateException("Could not finish restoring the saved part catalogue.")
+            }
+            names = restored
+            loaded = true
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+    }
+
+    private fun serialize(entries: Map<String, String>): String =
+        entries.entries.joinToString(separator = "", postfix = "") { (partNumber, name) ->
+            "$partNumber\\t$name\\n"
+        }
+
     /**
-     * Adds/updates parts from (part number, name) pairs and saves the list.
-     * Returns (new, updated, skipped). Rows with no part number are skipped; a blank name never
-     * overwrites an existing one.
+     * Adds/updates parts from (part number, name) pairs.
+     * Returns (new, updated, skipped).
      */
     fun import(ctx: Context, pairs: List<Pair<String, String>>): Triple<Int, Int, Int> {
         ensureLoaded(ctx)
@@ -54,7 +95,7 @@ object PartCatalog {
         for ((rawPn, rawName) in pairs) {
             val pn = key(rawPn)
             if (pn.isEmpty()) { skipped++; continue }
-            val name = rawName.trim().replace('\t', ' ').replace('\n', ' ')
+            val name = rawName.trim().replace('\\t', ' ').replace('\\n', ' ')
             val old = m[pn]
             when {
                 old == null -> { m[pn] = name; added++ }
@@ -63,9 +104,7 @@ object PartCatalog {
         }
         names = m
         try {
-            file(ctx).bufferedWriter().use { w ->
-                for ((k, v) in m) { w.write(k); w.write("\t"); w.write(v); w.newLine() }
-            }
+            file(ctx).writeText(serialize(m))
         } catch (_: Exception) {
         }
         return Triple(added, updated, skipped)
@@ -91,7 +130,7 @@ object PartCatalog {
     }
 }
 
-/** Loads the saved catalog the first time it's needed. Call once near the top of a screen. */
+/** Loads the saved catalogue the first time it's needed. */
 @Composable
 fun rememberPartCatalogLoaded() {
     val ctx = LocalContext.current
