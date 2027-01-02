@@ -401,7 +401,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Blank location values detach inventory assignments without deleting the
         // canonical SavedPart record (name, price, model and variant stay intact).
-        val proposed = targets.mapNotNull { row ->
+        val proposed = if (targets.isEmpty()) {
+            val newLocation = locationChanges.firstOrNull()?.second?.trim()?.uppercase().orEmpty()
+            if (newLocation.isBlank()) emptyList()
+            else listOf(Part(PartsLogic.makeId(), pn, newLocation, variant.trim()))
+        } else targets.mapNotNull { row ->
             val nextLocation = locationMap[locationKey(row.location)] ?: row.location
             if (nextLocation.isBlank()) null
             else row.copy(partNumber = pn, location = nextLocation, variant = variant.trim())
@@ -435,6 +439,13 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         }
         storage.saveSavedParts(savedParts)
         storage.saveParts(parts)
+        val addedLocations = proposed.map { it.location }.filter { candidate ->
+            locations.none { locationKey(it.value) == locationKey(candidate) }
+        }.distinctBy { locationKey(it) }.map { LocationItem(PartsLogic.makeId(), it, "Other locations") }
+        if (addedLocations.isNotEmpty()) {
+            locations = locations + addedLocations
+            storage.saveLocations(locations)
+        }
         return DatabaseEditResult(saved = true)
     }
 
