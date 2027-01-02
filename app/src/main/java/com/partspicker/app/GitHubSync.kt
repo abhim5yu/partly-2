@@ -11,6 +11,11 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.UnknownHostException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.io.IOException
 import java.io.OutputStreamWriter
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -52,27 +57,53 @@ class GitHubSync(context: Context) {
 
     fun clearToken() { prefs.edit().remove("token").apply() }
 
-    private fun request(url: String, method: String, body: JSONObject? = null, bearer: String? = null): JSONObject {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = 15000
-            connection.readTimeout = 20000
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("User-Agent", "PartsPicker-Android")
-            if (bearer != null) connection.setRequestProperty("Authorization", "Bearer $bearer")
-            if (body != null) {
-                connection.doOutput = true
-                OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+    private suspend fun request(url: String, method: String, body: JSONObject? = null, bearer: String? = null): JSONObject {
+        var lastNetworkError: IOException? = null
+        for (attempt in 0 until 3) {
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                try {
+                    connection.requestMethod = method
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 20000
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.setRequestProperty("User-Agent", "PartsPicker-Android")
+                    if (bearer != null) connection.setRequestProperty("Authorization", "Bearer $bearer")
+                    if (body != null) {
+                        connection.doOutput = true
+                        OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+                    }
+                    val code = connection.responseCode
+                    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                    val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val json = if (text.isBlank()) JSONObject() else JSONObject(text)
+                    if (code !in 200..299) {
+                        throw IllegalStateException(json.optString("error_description", json.optString("error", "Cloudflare request failed (HTTP $code).")))
+                    }
+                    return json
+                } finally { connection.disconnect() }
+            } catch (e: UnknownHostException) {
+                lastNetworkError = e
+            } catch (e: ConnectException) {
+                lastNetworkError = e
+            } catch (e: NoRouteToHostException) {
+                lastNetworkError = e
+            } catch (e: SocketTimeoutException) {
+                if (method == "GET") lastNetworkError = e else throw IllegalStateException("Cloudflare connection timed out. Check your network and retry.", e)
+            } catch (e: IllegalStateException) {
+                throw e
+            } catch (e: IOException) {
+                if (method == "GET") lastNetworkError = e else throw IllegalStateException("Network request failed before a response was received. Check your connection and retry.", e)
             }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = if (text.isBlank()) JSONObject() else JSONObject(text)
-            if (code !in 200..299) throw IllegalStateException(json.optString("error_description", json.optString("error", "Request failed ($code)")))
-            return json
-        } finally { connection.disconnect() }
+            if (attempt < 2) delay(500L shl attempt)
+        }
+        when (lastNetworkError) {
+            is UnknownHostException -> throw IllegalStateException("Cannot resolve partly-parts-sync.abhim-parts-picker.workers.dev. Check your internet connection or Private DNS, then retry. Your local parts were not changed.", lastNetworkError)
+            is ConnectException, is NoRouteToHostException -> throw IllegalStateException("Cannot connect to the Parts Picker sync service. Check your network and retry. Your local parts were not changed.", lastNetworkError)
+            is SocketTimeoutException -> throw IllegalStateException("The Parts Picker sync service timed out. Your local parts were not changed.", lastNetworkError)
+            else -> throw IllegalStateException("Network unavailable. Your local parts were not changed.", lastNetworkError)
+        }
     }
 
     suspend fun signIn(onCode: (String, String) -> Unit): String = withContext(Dispatchers.IO) {
