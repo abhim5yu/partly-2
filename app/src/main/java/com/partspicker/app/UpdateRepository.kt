@@ -7,7 +7,7 @@ import java.net.URL
 /** Reads public release and open-PR metadata. ZIP source archives are not installable APKs. */
 class UpdateRepository {
     fun fetchLatestRelease(): Pair<String, String> {
-        val url = URL("https://api.github.com/repos/abhim5yu/partly-2/releases/latest")
+        val url = URL("https://partly-parts-sync.abhim-parts-picker.workers.dev/public/latest-release")
         val connection = url.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
@@ -27,7 +27,7 @@ class UpdateRepository {
         }
     }
     fun fetchLatestOpenPullRequest(): Pair<String, String>? {
-        val url = URL("https://api.github.com/repos/abhim5yu/partly-2/pulls?state=open&sort=updated&direction=desc&per_page=1")
+        val url = URL("https://partly-parts-sync.abhim-parts-picker.workers.dev/public/latest-pr")
         val connection = url.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
