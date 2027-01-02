@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class Storage(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
         context.getSharedPreferences("parts_picker", Context.MODE_PRIVATE)
 
@@ -122,20 +123,22 @@ class Storage(context: Context) {
         prefs.edit().putString(KEY_NAV_GLASS, value.toString()).apply()
     }
 
-    /** Exports supported local parts data and appearance preferences. */
+    /** Exports all saved parts data, the separate part catalogue, and appearance preferences. */
     fun exportBundle(): String {
         val values = listOf(
             KEY_PARTS, KEY_PART_DATABASE, KEY_LOCATIONS, KEY_MODELS, KEY_IGNORED, KEY_THEME, KEY_NAV_GLASS
-        ).mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
+        ).mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap().toMutableMap()
+        values[KEY_PART_CATALOG] = PartCatalog.exportRaw(appContext)
         return BackupCodec.exportBundle(values)
     }
 
-    /** Validates the entire file before committing any preference changes. */
+    /** Validates the entire file before committing any preference or catalogue changes. */
     fun importBundle(json: String) {
         val values = BackupCodec.parseImport(json)
+        values[KEY_PART_CATALOG]?.let { PartCatalog.restoreRaw(appContext, it) }
         val editor = prefs.edit()
-        values.forEach { (key, value) -> editor.putString(key, value) }
-        editor.apply()
+        values.filterKeys { it != KEY_PART_CATALOG }.forEach { (key, value) -> editor.putString(key, value) }
+        check(editor.commit()) { "Could not save the restored app data." }
     }
 
     companion object {
@@ -146,6 +149,6 @@ class Storage(context: Context) {
         const val KEY_IGNORED = "partsPickerIgnoredDuplicates"
         const val KEY_THEME = "partsPickerTheme"
         const val KEY_NAV_GLASS = "partsPickerNavGlass"
-
+        const val KEY_PART_CATALOG = "partsPickerSavedPartCatalog"
     }
 }
