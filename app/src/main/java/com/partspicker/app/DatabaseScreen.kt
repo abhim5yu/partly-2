@@ -634,7 +634,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                             } else if (newLocations.filter { it.isNotBlank() }.distinctBy { it.replace(Regex("\\s+"), "").uppercase() }.size != newLocations.count { it.isNotBlank() }) {
                                                 editError = "Each non-empty location must be unique."
                                             } else {
-                                                val changes = locationValues.zip(newLocations)
+                                                val changes = if (locationValues.isEmpty()) newLocations.map { "" to it } else locationValues.zip(newLocations)
                                                 val result = vm.updateDatabasePartWithLocations(part.partNumber, pn, name, price, model, variant, changes)
                                                 when {
                                                     result.saved -> {
