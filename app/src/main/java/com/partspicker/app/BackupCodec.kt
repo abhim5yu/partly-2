@@ -3,19 +3,12 @@ package com.partspicker.app
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Validates manual backups before Storage writes anything.
- */
+/** Validates manual backups before Storage writes anything. */
 object BackupCodec {
     private val exportKeys = setOf(
-        Storage.KEY_PARTS,
-        Storage.KEY_PART_DATABASE,
-        Storage.KEY_LOCATIONS,
-        Storage.KEY_MODELS,
-        Storage.KEY_IGNORED,
-        Storage.KEY_THEME,
-        Storage.KEY_NAV_GLASS,
-        Storage.KEY_PART_CATALOG
+        Storage.KEY_PARTS, Storage.KEY_PART_DATABASE, Storage.KEY_LOCATIONS,
+        Storage.KEY_MODELS, Storage.KEY_IGNORED, Storage.KEY_THEME,
+        Storage.KEY_NAV_GLASS, Storage.KEY_PART_CATALOG
     )
 
     fun exportBundle(values: Map<String, String>): String {
@@ -28,7 +21,6 @@ object BackupCodec {
         try {
             val input = JSONObject(json)
             val output = linkedMapOf<String, String>()
-
             exportKeys.forEach { key ->
                 if (!input.has(key) || input.isNull(key)) return@forEach
                 val value = input.getString(key)
@@ -51,7 +43,6 @@ object BackupCodec {
                 }
                 output[key] = value
             }
-
             require(output.isNotEmpty()) { "This backup contains no supported data." }
             validatePartAssignments(output)
             return output
@@ -65,8 +56,9 @@ object BackupCodec {
     private fun validatePartCatalog(raw: String) {
         raw.lineSequence().forEach { line ->
             if (line.isNotEmpty()) {
-                val separator = line.indexOf('\\t')
-                require(separator > 0) { "Backup contains an invalid part catalogue entry." }
+                require(line.indexOf('\t') > 0) {
+                    "Backup contains an invalid part catalogue entry."
+                }
             }
         }
     }
