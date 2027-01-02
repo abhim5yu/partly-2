@@ -507,6 +507,15 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                             fontSize = 12.sp, horizontalPadding = 9.dp, background = c.surface2,
                                             readOnly = !isEditing
                                         )
+                                        val locationOccupants = if (location.isBlank()) emptyList() else vm.parts
+                                            .filter { it.location.equals(location.trim(), ignoreCase = true) && !it.partNumber.equals(part.partNumber, ignoreCase = true) }
+                                            .map { it.partNumber }.distinct()
+                                        if (locationOccupants.isNotEmpty()) {
+                                            Text("Already in this location: ${locationOccupants.joinToString(", ")}",
+                                                color = c.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        } else if (location.isNotBlank()) {
+                                            Text("No other part is assigned to this location.", color = c.muted, fontSize = 11.sp)
+                                        }
                                     }
                                     Column(Modifier.weight(0.72f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Text("PRICE", color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -616,7 +625,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                         onClick = {
                                             editError = ""
                                             val newLocations = when {
-                                                locationValues.isEmpty() -> emptyList()
+                                                locationValues.isEmpty() -> if (location.isBlank()) emptyList() else listOf(location.trim())
                                                 location.isBlank() -> List(locationValues.size) { "" }
                                                 else -> location.split('·').map { it.trim() }
                                             }
