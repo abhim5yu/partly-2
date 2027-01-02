@@ -77,7 +77,7 @@ class GitHubSync(context: Context) {
 
     suspend fun signIn(onCode: (String, String) -> Unit): String = withContext(Dispatchers.IO) {
         val body = JSONObject().put("client_id", GITHUB_CLIENT_ID).put("scope", "repo")
-        val device = request("https://github.com/login/device/code", "POST", body)
+        val device = request("https://partly-parts-sync.abhim-parts-picker.workers.dev/oauth/device", "POST", body)
         val deviceCode = device.getString("device_code")
         val userCode = device.getString("user_code")
         val verification = device.optString("verification_uri", "https://github.com/login/device")
@@ -87,7 +87,7 @@ class GitHubSync(context: Context) {
         while (System.currentTimeMillis() < expires) {
             delay(interval * 1000L)
             try {
-                val result = request("https://github.com/login/oauth/access_token", "POST",
+                val result = request("https://partly-parts-sync.abhim-parts-picker.workers.dev/oauth/token", "POST",
                     JSONObject().put("client_id", GITHUB_CLIENT_ID).put("device_code", deviceCode)
                         .put("grant_type", "urn:ietf:params:oauth:grant-type:device_code"))
                 val token = result.optString("access_token")
