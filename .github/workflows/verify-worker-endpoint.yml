@@ -1,0 +1,53 @@
+name: Verify Cloudflare Worker endpoint
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  endpoint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve hostname with Cloudflare and Google DNS
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST="partly-parts-sync.abhim-parts-picker.workers.dev"
+          for RESOLVER in 1.1.1.1 8.8.8.8; do
+            echo "=== dig @$RESOLVER $HOST A ==="
+            dig +time=5 +tries=2 +noall +answer @"$RESOLVER" "$HOST" A
+            echo "=== dig @$RESOLVER $HOST AAAA ==="
+            dig +time=5 +tries=2 +noall +answer @"$RESOLVER" "$HOST" AAAA
+          done
+
+      - name: Verify TLS certificate and HTTPS health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST="partly-parts-sync.abhim-parts-picker.workers.dev"
+          echo "=== TLS certificate verification ==="
+          timeout 15 openssl s_client -connect "$HOST:443" -servername "$HOST" -verify_return_error </dev/null 2>&1 | tail -n 18
+          echo "=== HTTPS /health response ==="
+          curl --fail-with-body --show-error --silent --max-time 20 --dump-header /tmp/health-headers.txt "https://$HOST/health" --output /tmp/health-body.json
+          cat /tmp/health-headers.txt
+          cat /tmp/health-body.json
+          grep -q '"ok":true' /tmp/health-body.json
+
+      - name: Verify redirects and CORS preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST="partly-parts-sync.abhim-parts-picker.workers.dev"
+          echo "=== Redirect chain ==="
+          curl --show-error --silent --location --max-redirs 5 --output /dev/null --write-out 'final_url=%{url_effective} http_code=%{http_code} redirects=%{num_redirects}\n' "https://$HOST/health"
+          echo "=== OPTIONS preflight ==="
+          curl --show-error --silent --include --max-time 20 --request OPTIONS "https://$HOST/sync" \
+            --header 'Origin: https://example.com' \
+            --header 'Access-Control-Request-Method: POST' \
+            --header 'Access-Control-Request-Headers: authorization,content-type' | tee /tmp/cors-response.txt
+          grep -q '204' /tmp/cors-response.txt
+          grep -qi 'access-control-allow-origin: \*' /tmp/cors-response.txt
