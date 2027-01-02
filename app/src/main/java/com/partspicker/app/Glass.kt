@@ -507,33 +507,6 @@ fun GlassButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier:
 // Settings card
 // ---------------------------------------------------------------------------------------------
 
-@Composable
-private fun PreviewWallpaper(index: Int) {
-    val c = LocalAppColors.current
-    val fg = when (index) {
-        2 -> Color(0xFF1B1814)
-        else -> Color.White
-    }
-    val bg: Modifier = when (index) {
-        0 -> Modifier.background(Brush.horizontalGradient(listOf(c.accent, Color(0xFF6C8CFF), c.success)))
-        1 -> Modifier.background(Color(0xFF0E0E0E))
-        2 -> Modifier.background(Color(0xFFF4F1EA))
-        else -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFFFFB36B), Color(0xFF8E54E9))))
-    }
-    Box(Modifier.fillMaxSize().then(bg), contentAlignment = Alignment.Center) {
-        if (index == 3) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFFFFF1C9)))
-        }
-        Text(
-            "13A010101 · 13A010102 · 13A010103",
-            color = fg.copy(alpha = 0.9f),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
 
 private data class NavPreset(
     val name: String,
