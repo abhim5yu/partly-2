@@ -332,7 +332,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun buildAiLookupPrompt(batchSize: Int = 50): String {
         val numbers = savedParts.asSequence()
-            .filter { it.name.isBlank() }
+            .filter { it.name.isBlank() || it.model.isBlank() || it.variant.isBlank() }
             .map { it.partNumber.trim() }
             .filter { it.isNotBlank() }
             .distinctBy { partKey(it) }
@@ -892,15 +892,19 @@ ${org.json.JSONArray(numbers).toString(2)}"""
                 val existingSavedIndex = savedIndex[pnKey]
                 if (existingSavedIndex == null) {
                     savedIndex[pnKey] = savedList.size
-                    savedList.add(SavedPart(partNumber = pn, name = row.partName.trim(), price = row.price.trim()))
+                    savedList.add(SavedPart(partNumber = pn, name = row.partName.trim(), price = row.price.trim(), model = row.model.trim(), variant = row.variant.trim()))
                     partsAdded++
                 } else {
                     val old = savedList[existingSavedIndex]
                     if ((row.partName.isNotBlank() && old.name != row.partName.trim()) ||
-                        (row.price.isNotBlank() && old.price != row.price.trim())) {
+                        (row.price.isNotBlank() && old.price != row.price.trim()) ||
+                        (row.model.isNotBlank() && old.model != row.model.trim()) ||
+                        (row.variant.isNotBlank() && old.variant != row.variant.trim())) {
                         savedList[existingSavedIndex] = old.copy(
                             name = row.partName.trim().ifBlank { old.name },
                             price = row.price.trim().ifBlank { old.price },
+                            model = row.model.trim().ifBlank { old.model },
+                            variant = row.variant.trim().ifBlank { old.variant },
                             editedAt = System.currentTimeMillis()
                         )
                         namesUpdated++
