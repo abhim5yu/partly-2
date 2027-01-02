@@ -154,7 +154,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private fun partKey(value: String) = PartsLogic.partKey(value)
     private fun locationKey(value: String) = PartsLogic.locationKey(value)
 
-    private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false) {
+    private fun upsertDatabasePart(partNumber: String, rawBarcodeValue: String = "", markUsed: Boolean = false, name: String = "", price: String = "", model: String = "", variant: String = "") {
         val pn = partNumber.trim()
         if (pn.isEmpty()) return
         val key = partKey(pn)
@@ -162,7 +162,9 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         val matching = savedParts.filter { partKey(it.partNumber) == key }
         val existing = matching.firstOrNull()
         if (existing == null) {
-            savedParts = savedParts + SavedPart(pn, rawBarcodeValue = rawBarcodeValue, addedAt = now,
+            savedParts = savedParts + SavedPart(pn, name = name.trim(), price = price.trim(),
+                model = model.trim(), variant = variant.trim(), rawBarcodeValue = rawBarcodeValue,
+                addedAt = now, editedAt = if (name.isNotBlank() || price.isNotBlank() || model.isNotBlank() || variant.isNotBlank()) now else 0L,
                 lastUsedAt = if (markUsed) now else 0L, usageCount = if (markUsed) 1 else 0)
         } else {
             // Collapse legacy canonical duplicates without losing populated fields or usage history.
@@ -174,7 +176,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                 lastUsedAt = maxOf(kept.lastUsedAt, duplicate.lastUsedAt), usageCount = kept.usageCount + duplicate.usageCount
             ) }
             savedParts = savedParts.filterNot { partKey(it.partNumber) == key } + merged.copy(
-                partNumber = existing.partNumber, rawBarcodeValue = rawBarcodeValue.ifBlank { merged.rawBarcodeValue },
+                partNumber = existing.partNumber, name = name.trim().ifBlank { merged.name },
+                price = price.trim().ifBlank { merged.price }, model = model.trim().ifBlank { merged.model },
+                variant = variant.trim().ifBlank { merged.variant },
+                rawBarcodeValue = rawBarcodeValue.ifBlank { merged.rawBarcodeValue },
+                editedAt = if (name.isNotBlank() || price.isNotBlank() || model.isNotBlank() || variant.isNotBlank()) now else merged.editedAt,
                 lastUsedAt = if (markUsed) now else merged.lastUsedAt,
                 usageCount = merged.usageCount + if (markUsed) 1 else 0
             )
@@ -182,14 +188,14 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         storage.saveSavedParts(savedParts)
     }
 
-    fun addDatabasePart(partNumber: String, rawBarcodeValue: String = pendingScannedRawValue): Boolean {
+    fun addDatabasePart(partNumber: String, rawBarcodeValue: String = pendingScannedRawValue, name: String = "", price: String = "", model: String = "", variant: String = ""): Boolean {
         val pn = partNumber.trim()
         if (!isPlausiblePartNumber(pn)) {
             scanReviewMessage = "Enter a valid part number before adding."
             return false
         }
         val duplicate = savedParts.any { partKey(it.partNumber) == partKey(pn) }
-        upsertDatabasePart(pn, rawBarcodeValue = rawBarcodeValue, markUsed = false)
+        upsertDatabasePart(pn, rawBarcodeValue = rawBarcodeValue, markUsed = false, name = name, price = price, model = model, variant = variant)
         pendingScannedRawValue = ""
         scanReviewMessage = if (duplicate) "Existing part updated." else "Part added."
         return true
