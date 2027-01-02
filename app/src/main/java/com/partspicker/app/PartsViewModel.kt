@@ -2,6 +2,8 @@ package com.partspicker.app
 
 import android.app.Application
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,6 +22,8 @@ data class UpdateInfo(val version: String, val url: String, val sourceLabel: Str
 class PartsViewModel(app: Application) : AndroidViewModel(app) {
     private val storage = Storage(app)
     private val updateRepository = UpdateRepository()
+    private val githubSync = GitHubSync(app)
+    private var autoSyncStarted = false
 
     // Serialize location snapshots and skip stale writes when the switch is tapped rapidly.
     private val locationSaveMutex = Mutex()
@@ -54,6 +58,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
     var editingPartId by mutableStateOf<String?>(null)
     var databaseEditTarget by mutableStateOf<String?>(null)
     var backupStatus by mutableStateOf("")
+    var githubSyncStatus by mutableStateOf("")
+    var githubUsername by mutableStateOf("")
+    var githubDeviceCode by mutableStateOf("")
+    var githubVerificationUrl by mutableStateOf("")
+    var githubSyncBusy by mutableStateOf(false)
 
     var updateInfo by mutableStateOf<UpdateInfo?>(null); private set
     private var updateCheckStarted = false
@@ -79,6 +88,82 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         ignoredDups = storage.loadIgnored()
         themeMode = storage.loadTheme()
         navTransparency = storage.loadNavTransparency()
+    }
+
+    private fun autoSync() {
+        if (autoSyncStarted) return
+        autoSyncStarted = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val token = githubSync.token() ?: return@launch
+                val snapshot = withContext(Dispatchers.Main) { savedParts }
+                if (snapshot.isNotEmpty()) {
+                    val message = githubSync.upload(token, snapshot)
+                    withContext(Dispatchers.Main) { githubSyncStatus = message }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { githubSyncStatus = "Auto-sync pending: " + (e.message ?: "network unavailable") }
+            } finally { autoSyncStarted = false }
+        }
+    }
+
+    fun startGitHubSignIn() {
+        if (githubSyncBusy) return
+        githubSyncBusy = true
+        githubSyncStatus = "Waiting for GitHub authorization…"
+        viewModelScope.launch {
+            try {
+                val token = githubSync.signIn { code, url ->
+                    githubDeviceCode = code
+                    githubVerificationUrl = url
+                    githubSyncStatus = "Enter this code on GitHub to authorize Parts Picker."
+                }
+                withContext(Dispatchers.IO) { githubSync.saveToken(token) }
+                githubUsername = withContext(Dispatchers.IO) { githubSync.username(token) }
+                githubDeviceCode = ""
+                githubSyncStatus = "Signed in as @" + githubUsername + "."
+                autoSync()
+            } catch (e: Exception) { githubSyncStatus = e.message ?: "GitHub sign-in failed." }
+            finally { githubSyncBusy = false }
+        }
+    }
+
+    fun signOutGitHub() {
+        githubSync.clearToken(); githubUsername = ""; githubDeviceCode = ""
+        githubSyncStatus = "Signed out. GitHub data was not deleted."
+    }
+
+    fun uploadToGitHub() {
+        if (githubSyncBusy) return
+        githubSyncBusy = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val token = githubSync.token() ?: throw IllegalStateException("Sign in to GitHub first.")
+                val snapshot = withContext(Dispatchers.Main) { savedParts }
+                val message = githubSync.upload(token, snapshot)
+                withContext(Dispatchers.Main) { githubSyncStatus = message }
+            } catch (e: Exception) { withContext(Dispatchers.Main) { githubSyncStatus = e.message ?: "Upload failed." } }
+            finally { withContext(Dispatchers.Main) { githubSyncBusy = false } }
+        }
+    }
+
+    fun removeSyncedPartsFromDevice() {
+        if (githubSyncBusy) return
+        githubSyncBusy = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val token = githubSync.token() ?: throw IllegalStateException("Sign in to GitHub first.")
+                val remote = githubSync.remotePartNumbers(token)
+                val current = withContext(Dispatchers.Main) { savedParts }
+                val remaining = current.filterNot { it.partNumber.trim().uppercase() in remote }
+                storage.saveSavedParts(remaining)
+                withContext(Dispatchers.Main) {
+                    savedParts = remaining
+                    githubSyncStatus = "Removed " + (current.size - remaining.size) + " GitHub-synced parts from this device. GitHub data and locations were kept."
+                }
+            } catch (e: Exception) { withContext(Dispatchers.Main) { githubSyncStatus = e.message ?: "Could not read GitHub data." } }
+            finally { withContext(Dispatchers.Main) { githubSyncBusy = false } }
+        }
     }
 
     fun setTheme(mode: ThemeMode) {
@@ -186,6 +271,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         storage.saveSavedParts(savedParts)
+        autoSync()
     }
 
     fun addDatabasePart(partNumber: String, rawBarcodeValue: String = pendingScannedRawValue, name: String = "", price: String = "", model: String = "", variant: String = ""): Boolean {
@@ -944,7 +1030,7 @@ ${org.json.JSONArray(numbers).toString(2)}"""
             )
         }
 
-        if (snapshot.result.partsAdded > 0 || snapshot.result.namesUpdated > 0) savedParts = snapshot.savedParts
+        if (snapshot.result.partsAdded > 0 || snapshot.result.namesUpdated > 0) { savedParts = snapshot.savedParts; autoSync() }
         if (snapshot.result.locationsAdded > 0) parts = snapshot.parts
         if (snapshot.result.newLocations > 0) locations = snapshot.locations
         return snapshot.result
