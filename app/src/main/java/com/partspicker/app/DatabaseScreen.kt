@@ -172,6 +172,37 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 )
             }
 
+            var newPartName by rememberSaveable { mutableStateOf("") }
+            var newPartPrice by rememberSaveable { mutableStateOf("") }
+            var newPartModel by rememberSaveable { mutableStateOf("") }
+            var newPartVariant by rememberSaveable { mutableStateOf("") }
+
+            PillField(
+                value = newPartName, onValueChange = { newPartName = it },
+                placeholder = "Part name", modifier = Modifier.fillMaxWidth(),
+                height = 50.dp, fontSize = 14.sp, background = c.surface2
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillField(
+                    value = newPartModel, onValueChange = { newPartModel = it },
+                    placeholder = "Vehicle model", modifier = Modifier.weight(1f),
+                    height = 50.dp, fontSize = 13.sp, background = c.surface2,
+                    forceUppercase = false
+                )
+                PillField(
+                    value = newPartVariant, onValueChange = { newPartVariant = it },
+                    placeholder = "Variant / trim", modifier = Modifier.weight(1f),
+                    height = 50.dp, fontSize = 13.sp, background = c.surface2,
+                    forceUppercase = false
+                )
+            }
+            PillField(
+                value = newPartPrice, onValueChange = { newPartPrice = it },
+                placeholder = "Price (₹)", modifier = Modifier.fillMaxWidth(),
+                height = 50.dp, fontSize = 14.sp, background = c.surface2,
+                forceUppercase = false
+            )
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -189,8 +220,12 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                 PillButton(
                     text = "Add",
                     onClick = {
-                        if (vm.addDatabasePart(vm.databasePartInput)) {
+                        if (vm.addDatabasePart(vm.databasePartInput, name = newPartName, price = newPartPrice, model = newPartModel, variant = newPartVariant)) {
                             vm.databasePartInput = ""
+                            newPartName = ""
+                            newPartPrice = ""
+                            newPartModel = ""
+                            newPartVariant = ""
                             Toast.makeText(context, vm.scanReviewMessage, Toast.LENGTH_SHORT).show()
                             showNewEntry = false
                         } else {
