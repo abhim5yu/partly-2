@@ -233,8 +233,11 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun checkForUpdateNow(currentVersion: String, onResult: (String) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val release = try { updateRepository.fetchLatestRelease() } catch (_: Exception) { null }
-            val pr = try { updateRepository.fetchLatestOpenPullRequest() } catch (_: Exception) { null }
+            val releaseResult = runCatching { updateRepository.fetchLatestRelease() }
+            val prResult = runCatching { updateRepository.fetchLatestOpenPullRequest() }
+            val release = releaseResult.getOrNull()
+            val pr = prResult.getOrNull()
+            val updateError = releaseResult.exceptionOrNull() ?: prResult.exceptionOrNull()
             val message = when {
                 release != null && isNewerVersion(release.first, currentVersion) -> {
                     withContext(Dispatchers.Main) { updateInfo = UpdateInfo(release.first, release.second) }
@@ -245,7 +248,7 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
                     (if (release == null) "No published release found." else "Release is current (v$currentVersion).") + " PR preview available: ${pr.first}"
                 }
                 release != null -> "You're up to date (v$currentVersion)"
-                else -> "Couldn't check GitHub updates"
+                else -> "Couldn't check GitHub updates: " + (updateError?.message ?: "The update service returned no usable response.")
             }
             withContext(Dispatchers.Main) { onResult(message) }
         }
