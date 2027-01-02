@@ -144,14 +144,22 @@ class GitHubSync(context: Context) {
     }
 
     suspend fun upload(token: String, parts: List<SavedPart>): String = withContext(Dispatchers.IO) {
+        val batch = parts.take(5000)
+        if (batch.isEmpty()) return@withContext "No saved parts to upload."
         val records = JSONArray()
-        parts.forEach { p -> records.put(JSONObject()
+        batch.forEach { p -> records.put(JSONObject()
             .put("partNumber", p.partNumber).put("name", p.name).put("price", p.price)
             .put("model", p.model).put("variant", p.variant).put("rawBarcodeValue", p.rawBarcodeValue)
             .put("addedAt", p.addedAt).put("editedAt", p.editedAt).put("lastUsedAt", p.lastUsedAt)
             .put("usageCount", p.usageCount)) }
         val response = request(SYNC_URL, "POST", JSONObject().put("parts", records), token)
-        "Uploaded ${response.optInt("count", parts.size)} parts to GitHub."
+        val uploaded = response.optInt("count", batch.size)
+        val remaining = (parts.size - batch.size).coerceAtLeast(0)
+        if (remaining > 0) {
+            "Uploaded $uploaded parts. $remaining remain on this device. Tap Remove from Device, then Upload to send the next batch."
+        } else {
+            "Uploaded $uploaded parts to GitHub. All saved parts have been uploaded."
+        }
     }
 
     suspend fun remotePartNumbers(token: String): Set<String> = withContext(Dispatchers.IO) {
