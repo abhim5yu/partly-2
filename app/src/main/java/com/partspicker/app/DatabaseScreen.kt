@@ -629,7 +629,7 @@ fun DatabaseScreen(vm: PartsViewModel, onBack: () -> Unit, onScan: () -> Unit) {
                                                 location.isBlank() -> List(locationValues.size) { "" }
                                                 else -> location.split('·').map { it.trim() }
                                             }
-                                            if (newLocations.size != locationValues.size) {
+                                            if (locationValues.isNotEmpty() && newLocations.size != locationValues.size) {
                                                 editError = "Keep one location value per existing assignment, separated by ·. Leave a value blank to remove that assignment."
                                             } else if (newLocations.filter { it.isNotBlank() }.distinctBy { it.replace(Regex("\\s+"), "").uppercase() }.size != newLocations.count { it.isNotBlank() }) {
                                                 editError = "Each non-empty location must be unique."
