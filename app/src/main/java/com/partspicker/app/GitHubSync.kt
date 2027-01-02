@@ -109,7 +109,7 @@ class GitHubSync(context: Context) {
     }
 
     suspend fun username(token: String): String = withContext(Dispatchers.IO) {
-        request("https://api.github.com/user", "GET", bearer = token).getString("login")
+        request("https://partly-parts-sync.abhim-parts-picker.workers.dev/oauth/user", "GET", bearer = token).getString("login")
     }
 
     suspend fun upload(token: String, parts: List<SavedPart>): String = withContext(Dispatchers.IO) {
