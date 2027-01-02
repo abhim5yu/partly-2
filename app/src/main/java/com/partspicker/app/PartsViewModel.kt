@@ -88,6 +88,25 @@ class PartsViewModel(app: Application) : AndroidViewModel(app) {
         ignoredDups = storage.loadIgnored()
         themeMode = storage.loadTheme()
         navTransparency = storage.loadNavTransparency()
+        viewModelScope.launch(Dispatchers.IO) {
+            val token = githubSync.token()
+            if (!token.isNullOrBlank()) {
+                try {
+                    val username = githubSync.username(token)
+                    withContext(Dispatchers.Main) { githubUsername = username }
+                    autoSync()
+                } catch (_: Exception) {
+                    githubSync.clearToken()
+                    withContext(Dispatchers.Main) { githubUsername = ""; githubSyncStatus = "GitHub session expired. Sign in again." }
+                }
+            }
+        }
+        try {
+            val connectivity = app.getSystemService(Application.CONNECTIVITY_SERVICE) as ConnectivityManager
+            connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) { autoSync() }
+            })
+        } catch (_: Exception) { }
     }
 
     private fun autoSync() {
