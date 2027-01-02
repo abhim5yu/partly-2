@@ -54,6 +54,31 @@ function decodeBase64Utf8(value) {
   return new TextDecoder().decode(bytes);
 }
 
+
+async function readUserFile(file, token, repoPath) {
+  let encoded = String(file.content || "");
+  if (!encoded.trim()) {
+    if (!file.sha) throw new Error("GitHub file content is missing.");
+    const blobPath = repoPath.replace("/contents/", "/git/blobs/") + file.sha;
+    const blobResponse = await github(blobPath, token);
+    if (!blobResponse.ok) throw new Error("Could not retrieve the complete GitHub data blob.");
+    const blob = await blobResponse.json();
+    if (blob.encoding !== "base64" || typeof blob.content !== "string" || !blob.content.trim()) {
+      throw new Error("GitHub returned an unsupported data encoding.");
+    }
+    encoded = blob.content;
+  }
+  const parsed = JSON.parse(decodeBase64Utf8(encoded));
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.parts)) {
+    throw new Error("Existing GitHub data does not contain a valid parts array.");
+  }
+  const normalized = parsed.parts.map(normalizePart);
+  if (normalized.some(part => !part)) {
+    throw new Error("Existing GitHub data contains invalid part records.");
+  }
+  return normalized;
+}
+
 async function handleSync(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const match = auth.match(/^Bearer\s+(.+)$/i);
@@ -72,11 +97,10 @@ async function handleSync(request, env) {
     if (!response.ok) return json({ error: "Could not read the user's GitHub data." }, 502);
     const file = await response.json();
     try {
-      const data = JSON.parse(decodeBase64Utf8(file.content || ""));
-      if (!Array.isArray(data.parts)) throw new Error("Invalid parts data");
-      return json({ ok: true, username, parts: data.parts.map(normalizePart).filter(Boolean) });
+      const parts = await readUserFile(file, env.GITHUB_TOKEN, path);
+      return json({ ok: true, username, parts });
     } catch {
-      return json({ error: "Existing user data is unreadable." }, 500);
+      return json({ error: "Existing user data is unreadable. No data was changed." }, 500);
     }
   }
 
@@ -101,9 +125,10 @@ async function handleSync(request, env) {
       const file = await currentResponse.json();
       sha = file.sha;
       try {
-        const parsed = JSON.parse(decodeBase64Utf8(file.content || ""));
-        if (Array.isArray(parsed.parts)) existing = parsed.parts.map(normalizePart).filter(Boolean);
-      } catch { return json({ error: "Existing user data is unreadable; no changes were made." }, 500); }
+        existing = await readUserFile(file, env.GITHUB_TOKEN, path);
+      } catch {
+        return json({ error: "Existing user data is unreadable; no changes were made." }, 500);
+      }
     } else if (currentResponse.status !== 404) {
       return json({ error: "Could not read the user's GitHub data." }, 502);
     }
