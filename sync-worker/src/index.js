@@ -65,6 +65,21 @@ async function handleSync(request, env) {
   const username = String(user.login || "");
   if (!/^[A-Za-z0-9-]{1,39}$/.test(username)) return json({ error: "Invalid GitHub account." }, 400);
 
+  const path = `/repos/${env.REPO_OWNER}/${env.REPO_NAME}/contents/users/${username}.json`;
+  if (request.method === "GET") {
+    const response = await github(path, env.GITHUB_TOKEN);
+    if (response.status === 404) return json({ ok: true, username, parts: [] });
+    if (!response.ok) return json({ error: "Could not read the user's GitHub data." }, 502);
+    const file = await response.json();
+    try {
+      const data = JSON.parse(decodeBase64Utf8(file.content || ""));
+      if (!Array.isArray(data.parts)) throw new Error("Invalid parts data");
+      return json({ ok: true, username, parts: data.parts.map(normalizePart).filter(Boolean) });
+    } catch {
+      return json({ error: "Existing user data is unreadable." }, 500);
+    }
+  }
+
   let payload;
   try { payload = await request.json(); }
   catch { return json({ error: "Invalid JSON body." }, 400); }
@@ -77,7 +92,6 @@ async function handleSync(request, env) {
     return json({ error: "One or more part records are invalid." }, 400);
   }
 
-  const path = `/repos/${env.REPO_OWNER}/${env.REPO_NAME}/contents/users/${username}.json`;
   const headers = { "Content-Type": "application/json" };
   for (let attempt = 0; attempt < 3; attempt++) {
     const currentResponse = await github(path, env.GITHUB_TOKEN);
@@ -131,13 +145,13 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Content-Type",
         "Access-Control-Max-Age": "86400"
       }});
     }
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true });
-    if (url.pathname === "/sync" && request.method === "POST") {
+    if (url.pathname === "/sync" && (request.method === "GET" || request.method === "POST")) {
       if (!env.GITHUB_TOKEN || !env.REPO_OWNER || !env.REPO_NAME) {
         return json({ error: "Sync service is not configured." }, 503);
       }
