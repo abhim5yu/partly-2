@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /**
  * A row in the home table. Either a real saved part (isEmpty = false, partId set),
@@ -149,6 +150,12 @@ fun MainScreen(
     var sortMode by remember { mutableStateOf("Location") }
     var ascending by remember { mutableStateOf(true) }
     var sortMenu by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf(vm.searchQuery) }
+    LaunchedEffect(vm.searchQuery) { if (searchText != vm.searchQuery) searchText = vm.searchQuery }
+    LaunchedEffect(searchText) {
+        delay(120)
+        if (vm.searchQuery != searchText) vm.searchQuery = searchText
+    }
     val (inventoryRows, grouped) = remember(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) { buildRows(vm.parts, vm.locations, vm.savedParts, vm.searchQuery) }
     val totalPartCount = remember(vm.parts, vm.savedParts) {
         (vm.savedParts.asSequence().map { it.partNumber } + vm.parts.asSequence().map { it.partNumber })
@@ -159,7 +166,7 @@ fun MainScreen(
     }
     val query = vm.searchQuery.trim()
     val queryKey = PartsLogic.canonicalKey(query)
-    val searching = vm.searchQuery.isNotBlank()
+    val searching = searchText.isNotBlank()
     val savedByPartNumber = remember(vm.savedParts) { vm.savedParts.associateBy { it.partNumber.lowercase() } }
     val partById = remember(vm.parts) { vm.parts.associateBy { it.id } }
     val assignedPartNumbers = remember(vm.parts) { vm.parts.mapTo(HashSet()) { it.partNumber.lowercase() } }
@@ -319,8 +326,8 @@ fun MainScreen(
                         .padding(start = 16.dp, end = 16.dp, top = if (searching) 16.dp else 12.dp, bottom = 12.dp)
                 ) {
                     PillField(
-                        value = vm.searchQuery,
-                        onValueChange = { vm.searchQuery = it },
+                        value = searchText,
+                        onValueChange = { searchText = it },
                         placeholder = "Search part number or location",
                         modifier = Modifier.fillMaxWidth().lift(PillShape, 3.dp),
                         height = 52.dp,
@@ -352,12 +359,12 @@ fun MainScreen(
                                     }
                                 }
                             }
-                            vm.searchQuery.isNotEmpty() -> {
+                            searchText.isNotEmpty() -> {
                                 {
                                     IconBtn(
                                         icon = Icons.Filled.Close,
                                         desc = "Clear search",
-                                        onClick = { vm.searchQuery = "" },
+                                        onClick = { searchText = ""; vm.searchQuery = "" },
                                         tint = c.muted,
                                         size = 48.dp
                                     )
