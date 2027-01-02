@@ -1,0 +1,7 @@
+name = "partly-parts-sync"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+REPO_OWNER = "abhim5yu"
+REPO_NAME = "partly-2"
