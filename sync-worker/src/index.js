@@ -151,6 +151,23 @@ export default {
       }});
     }
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true });
+    if (request.method === "GET" && url.pathname === "/public/latest-release") {
+      const upstream = await fetch("https://api.github.com/repos/abhim5yu/partly-2/releases/latest", { headers: {
+        "Accept": "application/vnd.github+json", "User-Agent": "PartsPicker-Sync"
+      }});
+      return new Response(await upstream.text(), { status: upstream.status, headers: {
+        "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store"
+      }});
+    }
+    if (request.method === "GET" && url.pathname === "/public/latest-pr") {
+      const upstream = await fetch("https://api.github.com/repos/abhim5yu/partly-2/pulls?state=open&sort=updated&direction=desc&per_page=1", { headers: {
+        "Accept": "application/vnd.github+json", "User-Agent": "PartsPicker-Sync"
+      }});
+      return new Response(await upstream.text(), { status: upstream.status, headers: {
+        "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store"
+      }});
+    }
+
     if (url.pathname === "/oauth/user" && request.method === "GET") {
       const auth = request.headers.get("Authorization") || "";
       if (!/^Bearer\s+.+$/i.test(auth)) return json({ error: "GitHub sign-in is required." }, 401);
