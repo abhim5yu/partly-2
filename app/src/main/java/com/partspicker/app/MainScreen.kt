@@ -92,12 +92,13 @@ private data class ListRow(
  */
 private fun buildRows(parts: List<Part>, locations: List<LocationItem>, savedParts: List<SavedPart>, query: String): Pair<List<ListRow>, Boolean> {
     val q = query.trim().lowercase()
+    val qKey = PartsLogic.canonicalKey(query)
     // Build the lookup once. A linear savedParts scan for every inventory row made
     // opening and filtering large catalogues quadratic.
     val savedByPartNumber = savedParts.associateBy { it.partNumber.lowercase() }
     val matchingParts = parts.filter { part ->
         val saved = savedByPartNumber[part.partNumber.lowercase()]
-        q.isEmpty() || part.partNumber.contains(q, true) || part.location.contains(q, true) ||
+        q.isEmpty() || PartsLogic.partKey(part.partNumber).contains(qKey) || PartsLogic.locationKey(part.location).contains(qKey) ||
             saved?.name?.contains(q, true) == true || saved?.model?.contains(q, true) == true ||
             saved?.variant?.contains(q, true) == true || saved?.price?.contains(q, true) == true
     }
@@ -157,12 +158,13 @@ fun MainScreen(
             .size
     }
     val query = vm.searchQuery.trim()
+    val queryKey = PartsLogic.canonicalKey(query)
     val searching = vm.searchQuery.isNotBlank()
     val savedByPartNumber = remember(vm.savedParts) { vm.savedParts.associateBy { it.partNumber.lowercase() } }
     val partById = remember(vm.parts) { vm.parts.associateBy { it.id } }
     val assignedPartNumbers = remember(vm.parts) { vm.parts.mapTo(HashSet()) { it.partNumber.lowercase() } }
     val baseRows = (inventoryRows + vm.savedParts.filterNot { saved -> saved.partNumber.lowercase() in assignedPartNumbers }
-        .filter { saved -> query.isBlank() || saved.partNumber.contains(query, true) || saved.name.contains(query, true) || saved.model.contains(query, true) || saved.variant.contains(query, true) || saved.price.contains(query, true) }
+        .filter { saved -> query.isBlank() || PartsLogic.partKey(saved.partNumber).contains(queryKey) || saved.name.contains(query, true) || saved.model.contains(query, true) || saved.variant.contains(query, true) || saved.price.contains(query, true) }
         .map { saved -> ListRow(null, saved.partNumber, "", "", 0, false) })
         .filter { row -> searching || row.isEmpty || row.location.isNotBlank() }
     val rows = remember(baseRows, savedByPartNumber, partById, sortMode, ascending) {
