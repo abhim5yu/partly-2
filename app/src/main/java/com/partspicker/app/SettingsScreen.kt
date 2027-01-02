@@ -372,7 +372,7 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
         val horizontal = rememberScrollState()
         Dialog(onDismissRequest = { showPreview = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).background(c.bg)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(c.bg)) {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
