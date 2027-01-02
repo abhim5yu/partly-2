@@ -153,7 +153,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true });
     if (url.pathname === "/oauth/user" && request.method === "GET") {
       const auth = request.headers.get("Authorization") || "";
-      if (!/^Bearer\\s+.+$/i.test(auth)) return json({ error: "GitHub sign-in is required." }, 401);
+      if (!/^Bearer\s+.+$/i.test(auth)) return json({ error: "GitHub sign-in is required." }, 401);
       const upstream = await fetch("https://api.github.com/user", { headers: {
         "Accept": "application/vnd.github+json",
         "Authorization": auth,
