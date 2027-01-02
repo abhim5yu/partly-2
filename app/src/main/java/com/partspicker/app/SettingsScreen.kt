@@ -455,6 +455,8 @@ Return ONLY valid JSON, with no Markdown fences, headings, or commentary, in thi
       "partNumber": "exact part number",
       "partName": "part name",
       "location": "location code",
+      "model": "exact vehicle model",
+      "variant": "exact variant or trim",
       "price": "part amount"
     }
   ]
@@ -472,10 +474,18 @@ Rules:
 9. For entries at the top of the list that have no location written above them, use an empty string for location. Do not invent a location.
 10. Preserve the original order and include one JSON object per part.
 11. Extract the part amount exactly as printed. Do not add a currency symbol unless it appears in the source.
-12. Use strings for all four fields. Use an empty string when a value is unavailable.
-13. Do not add fields, notes, confidence markers, sources, or explanations. Output only the JSON object shown above."""
+12. Identify the exact vehicle model and variant/trim from reliable catalogue sources using the exact part number. Do not infer fitment. If either cannot be verified, use an empty string.
+13. Use strings for all six fields. Use an empty string when a value is unavailable.
+14. Do not add fields, notes, confidence markers, sources, or explanations. Output only the JSON object shown above."""
 
-data class AiImportRow(val partNumber: String, val location: String, val partName: String, val price: String = "")
+data class AiImportRow(
+    val partNumber: String,
+    val location: String,
+    val partName: String,
+    val price: String = "",
+    val model: String = "",
+    val variant: String = ""
+)
 
 private fun extractPdfTextWithOcr(context: android.content.Context, uri: android.net.Uri): String {
     val file = File.createTempFile("partly-import-", ".pdf", context.cacheDir)
@@ -523,7 +533,13 @@ internal fun parseAiImportText(text: String): List<AiImportRow> {
         val pn = value(obj, "partnumber", "part_number", "partNumber", "partNo", "part_no", "pn")
         val loc = value(obj, "partLocation", "part_location", "partlocation", "location", "locationCode", "location_code", "loc")
         if (pn.isBlank()) return emptyList()
-        return listOf(AiImportRow(pn, loc, value(obj, "partName", "part_name", "partname", "name"), value(obj, "price", "partAmount", "part_amt", "amount")))
+        return listOf(AiImportRow(
+            pn, loc,
+            value(obj, "partName", "part_name", "partname", "name"),
+            value(obj, "price", "partAmount", "part_amt", "amount"),
+            value(obj, "model", "vehicleModel", "vehicle_model"),
+            value(obj, "variant", "trim", "vehicleVariant", "vehicle_variant")
+        ))
     }
 
     fromJsonArray = { array ->
@@ -534,7 +550,10 @@ internal fun parseAiImportText(text: String): List<AiImportRow> {
                 is org.json.JSONArray -> {
                     val pn = item.optString(0).trim()
                     val loc = item.optString(1).trim()
-                    if (pn.isNotBlank()) result += AiImportRow(pn, loc, item.optString(2).trim(), item.optString(3).trim())
+                    if (pn.isNotBlank()) result += AiImportRow(
+                        pn, loc, item.optString(2).trim(), item.optString(3).trim(),
+                        item.optString(4).trim(), item.optString(5).trim()
+                    )
                 }
                 is String -> result += parseAiImportText(item)
             }
@@ -579,12 +598,12 @@ internal fun parseAiImportText(text: String): List<AiImportRow> {
             content.startsWith("partnumber,", true) ||
             content.startsWith("part number,", true)) return@mapNotNull null
 
-        // Supported order: part number, location, part name, optional price.
+        // Supported order: part number, location, part name, price, model, variant.
         // Pipe, tab, and comma-delimited AI output all map to the same fields.
         val fields = when {
-            '|' in content -> content.split('|', limit = 4)
-            '\t' in content -> content.split('\t', limit = 4)
-            ',' in content -> content.split(',', limit = 4)
+            '|' in content -> content.split('|', limit = 6)
+            '\t' in content -> content.split('\t', limit = 6)
+            ',' in content -> content.split(',', limit = 6)
             Regex("\\s{2,}").containsMatchIn(content) -> content.split(Regex("\\s{2,}"), limit = 4)
             else -> listOf(content)
         }.map { it.trim() }
@@ -592,12 +611,16 @@ internal fun parseAiImportText(text: String): List<AiImportRow> {
         val loc = fields.getOrNull(1).orEmpty()
         val partName = fields.getOrNull(2).orEmpty()
         val price = fields.getOrNull(3).orEmpty()
+        val model = fields.getOrNull(4).orEmpty()
+        val variant = fields.getOrNull(5).orEmpty()
         if (pn.isBlank() || !pn.all { it.isLetterOrDigit() || it in "-_./" }) return@mapNotNull null
         AiImportRow(
             partNumber = pn,
             location = loc.replace(Regex("\\s+"), ""),
             partName = partName,
-            price = price
+            price = price,
+            model = model,
+            variant = variant
         )
     }.toList()
 }
