@@ -23,7 +23,7 @@ class BackupCodecTest {
 
     @Test
     fun separatePartCatalogueIsIncludedAndRestored() {
-        val catalogue = "86511A0000\\tFRONT BUMPER\\n86512A0000\\tREAR BUMPER\\n"
+        val catalogue = "86511A0000\tFRONT BUMPER\n86512A0000\tREAR BUMPER\n"
         val backup = JSONObject()
             .put(Storage.KEY_PARTS, "[]")
             .put(Storage.KEY_PART_CATALOG, catalogue)
