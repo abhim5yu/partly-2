@@ -37,6 +37,21 @@ jobs:
           cat /tmp/health-body.json
           grep -q '"ok":true' /tmp/health-body.json
 
+      - name: Verify GitHub release and pull-request metadata endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST="partly-parts-sync.abhim-parts-picker.workers.dev"
+          echo "=== Latest release metadata ==="
+          curl --fail-with-body --show-error --silent --max-time 20 "https://$HOST/public/latest-release" --output /tmp/latest-release.json
+          cat /tmp/latest-release.json
+          jq -e '.tag_name | type == "string" and length > 0' /tmp/latest-release.json
+          jq -e '.html_url | type == "string" and startswith("https://github.com/")' /tmp/latest-release.json
+          echo "=== Latest open PR metadata ==="
+          curl --fail-with-body --show-error --silent --max-time 20 "https://$HOST/public/latest-pr" --output /tmp/latest-pr.json
+          cat /tmp/latest-pr.json
+          jq -e 'type == "array"' /tmp/latest-pr.json
+
       - name: Verify redirects and CORS preflight
         shell: bash
         run: |
