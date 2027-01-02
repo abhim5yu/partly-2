@@ -361,6 +361,9 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                         Text("PART NUMBER", Modifier.width(174.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text("LOCATION", Modifier.width(142.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text("PART NAME", Modifier.width(150.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("MODEL", Modifier.width(150.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("VARIANT / TRIM", Modifier.width(150.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("PRICE", Modifier.width(90.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text("SELECT", Modifier.width(66.dp).padding(horizontal = 8.dp), color = c.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                     HorizontalDivider(color = c.line)
@@ -390,6 +393,21 @@ private fun AiImportCard(vm: PartsViewModel, open: Boolean, onToggle: () -> Unit
                                 BasicTextField(value = row.partName, onValueChange = { value ->
                                     editedRows = editedRows.toMutableList().also { it[index] = row.copy(partName = value) }
                                 }, modifier = Modifier.width(150.dp).padding(horizontal = 8.dp),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = rowTextColor, fontSize = 12.sp),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
+                                BasicTextField(value = row.model, onValueChange = { value ->
+                                    editedRows = editedRows.toMutableList().also { it[index] = row.copy(model = value) }
+                                }, modifier = Modifier.width(150.dp).padding(horizontal = 8.dp),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = rowTextColor, fontSize = 12.sp),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
+                                BasicTextField(value = row.variant, onValueChange = { value ->
+                                    editedRows = editedRows.toMutableList().also { it[index] = row.copy(variant = value) }
+                                }, modifier = Modifier.width(150.dp).padding(horizontal = 8.dp),
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = rowTextColor, fontSize = 12.sp),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
+                                BasicTextField(value = row.price, onValueChange = { value ->
+                                    editedRows = editedRows.toMutableList().also { it[index] = row.copy(price = value) }
+                                }, modifier = Modifier.width(90.dp).padding(horizontal = 8.dp),
                                     textStyle = androidx.compose.ui.text.TextStyle(color = rowTextColor, fontSize = 12.sp),
                                     cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent))
                                 val isSelected = index in selected
