@@ -154,6 +154,39 @@ fun SettingsScreen(
                 }
             }
 
+            item { SettingsLabel("GitHub sync", compact = true) }
+            item {
+                Column(
+                    Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RadiusXl)
+                        .background(c.surface).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        if (vm.githubUsername.isBlank()) "Connect your GitHub account" else "Connected as @${vm.githubUsername}",
+                        color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Part details sync to your own users/<username>.json file. Locations stay on this device.",
+                        color = c.muted, fontSize = 12.sp
+                    )
+                    if (vm.githubUsername.isBlank()) {
+                        PillButton("Sign in with GitHub", onClick = vm::startGitHubSignIn, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillButton("Upload to GitHub", onClick = vm::uploadToGitHub, modifier = Modifier.weight(1f))
+                            PillButton("Remove from Device", onClick = vm::removeSyncedPartsFromDevice, modifier = Modifier.weight(1f), container = c.surface2, content = c.text)
+                        }
+                        TextButton(onClick = vm::signOutGitHub) { Text("Sign out") }
+                    }
+                    if (vm.githubDeviceCode.isNotBlank()) {
+                        Text("Open ${vm.githubVerificationUrl} and enter:", color = c.text, fontSize = 12.sp)
+                        Text(vm.githubDeviceCode, color = c.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+                    }
+                    if (vm.githubSyncBusy) Text("Working…", color = c.muted, fontSize = 12.sp)
+                    if (vm.githubSyncStatus.isNotBlank()) Text(vm.githubSyncStatus, color = c.muted, fontSize = 12.sp)
+                }
+            }
+
             item { SettingsLabel("AI Import", compact = true) }
             item { AiImportCard(vm, open = aiImportOpen, onToggle = { aiImportOpen = !aiImportOpen }) }
 
