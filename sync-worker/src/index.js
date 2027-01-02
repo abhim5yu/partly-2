@@ -153,7 +153,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true });
     if (request.method === "GET" && url.pathname === "/public/latest-release") {
       const upstream = await fetch("https://api.github.com/repos/abhim5yu/partly-2/releases/latest", { headers: {
-        "Accept": "application/vnd.github+json", "User-Agent": "PartsPicker-Sync"
+        "Accept": "application/vnd.github+json", "User-Agent": "PartsPicker-Sync", "Authorization": `Bearer ${env.GITHUB_TOKEN}`, "X-GitHub-Api-Version": "2022-11-28"
       }});
       return new Response(await upstream.text(), { status: upstream.status, headers: {
         "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store"
