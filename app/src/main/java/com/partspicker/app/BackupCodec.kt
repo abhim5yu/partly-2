@@ -14,7 +14,8 @@ object BackupCodec {
         Storage.KEY_MODELS,
         Storage.KEY_IGNORED,
         Storage.KEY_THEME,
-        Storage.KEY_NAV_GLASS
+        Storage.KEY_NAV_GLASS,
+        Storage.KEY_PART_CATALOG
     )
 
     fun exportBundle(values: Map<String, String>): String {
@@ -37,6 +38,7 @@ object BackupCodec {
                     Storage.KEY_LOCATIONS -> validateObjects(value, "id", "value")
                     Storage.KEY_MODELS -> validateObjects(value, "id", "code", "model")
                     Storage.KEY_IGNORED -> validateStrings(value)
+                    Storage.KEY_PART_CATALOG -> validatePartCatalog(value)
                     Storage.KEY_THEME -> require(ThemeMode.values().any { it.name == value }) {
                         "Invalid theme setting."
                     }
@@ -57,6 +59,15 @@ object BackupCodec {
             throw e
         } catch (e: Exception) {
             throw IllegalArgumentException("This backup file is invalid.", e)
+        }
+    }
+
+    private fun validatePartCatalog(raw: String) {
+        raw.lineSequence().forEach { line ->
+            if (line.isNotEmpty()) {
+                val separator = line.indexOf('\\t')
+                require(separator > 0) { "Backup contains an invalid part catalogue entry." }
+            }
         }
     }
 
