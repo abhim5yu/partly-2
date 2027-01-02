@@ -674,6 +674,7 @@ private fun EntryCard(vm: PartsViewModel, partFocus: FocusRequester) {
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Preserve the existing Home Screen part number and location fields, plus their Add part, Previous location, Next location, and Lock buttons. Keep these controls and their behaviour unchanged during the redesign; the rest of the Home Screen may still be redesigned.
             SectionLabel("New entry", Modifier.padding(horizontal = 4.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
