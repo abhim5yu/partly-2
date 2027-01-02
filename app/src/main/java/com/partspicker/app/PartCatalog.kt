@@ -13,7 +13,6 @@ import java.io.File
  * The app's saved part-number -> part-name catalogue, stored separately from SharedPreferences.
  */
 object PartCatalog {
-    /** part number (UPPERCASE, no spaces) -> name */
     var names by mutableStateOf<Map<String, String>>(emptyMap())
         private set
     private var loaded = false
@@ -28,7 +27,7 @@ object PartCatalog {
         val m = LinkedHashMap<String, String>()
         try {
             f.forEachLine { line ->
-                val i = line.indexOf('\\t')
+                val i = line.indexOf('\t')
                 if (i > 0) m[line.substring(0, i)] = line.substring(i + 1)
             }
         } catch (_: Exception) {
@@ -54,7 +53,7 @@ object PartCatalog {
         val restored = LinkedHashMap<String, String>()
         raw.lineSequence().forEach { line ->
             if (line.isNotEmpty()) {
-                val separator = line.indexOf('\\t')
+                val separator = line.indexOf('\t')
                 require(separator > 0) { "Backup contains an invalid part catalogue entry." }
                 restored[line.substring(0, separator)] = line.substring(separator + 1)
             }
@@ -78,14 +77,10 @@ object PartCatalog {
     }
 
     private fun serialize(entries: Map<String, String>): String =
-        entries.entries.joinToString(separator = "", postfix = "") { (partNumber, name) ->
-            "$partNumber\\t$name\\n"
+        entries.entries.joinToString(separator = "") { (partNumber, name) ->
+            "$partNumber\t$name\n"
         }
 
-    /**
-     * Adds/updates parts from (part number, name) pairs.
-     * Returns (new, updated, skipped).
-     */
     fun import(ctx: Context, pairs: List<Pair<String, String>>): Triple<Int, Int, Int> {
         ensureLoaded(ctx)
         val m = LinkedHashMap(names)
@@ -95,7 +90,7 @@ object PartCatalog {
         for ((rawPn, rawName) in pairs) {
             val pn = key(rawPn)
             if (pn.isEmpty()) { skipped++; continue }
-            val name = rawName.trim().replace('\\t', ' ').replace('\\n', ' ')
+            val name = rawName.trim().replace('\t', ' ').replace('\n', ' ')
             val old = m[pn]
             when {
                 old == null -> { m[pn] = name; added++ }
@@ -112,7 +107,6 @@ object PartCatalog {
 
     fun nameFor(partNumber: String): String? = names[key(partNumber)]?.takeIf { it.isNotBlank() }
 
-    /** Matches that start with the text first, then ones that contain it. */
     fun search(query: String, limit: Int = 8): List<Pair<String, String>> {
         val s = key(query)
         if (s.isEmpty()) return emptyList()
@@ -130,7 +124,6 @@ object PartCatalog {
     }
 }
 
-/** Loads the saved catalogue the first time it's needed. */
 @Composable
 fun rememberPartCatalogLoaded() {
     val ctx = LocalContext.current
