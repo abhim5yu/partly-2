@@ -151,6 +151,25 @@ export default {
       }});
     }
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true });
+    if (request.method === "POST" && (url.pathname === "/oauth/device" || url.pathname === "/oauth/token")) {
+      const upstreamPath = url.pathname === "/oauth/device"
+        ? "/login/device/code"
+        : "/login/oauth/access_token";
+      const upstream = await fetch("https://github.com" + upstreamPath, {
+        method: "POST",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "User-Agent": "PartsPicker-Sync"
+        },
+        body: await request.text()
+      });
+      const responseText = await upstream.text();
+      return new Response(responseText, {
+        status: upstream.status,
+        headers: { "content-type": upstream.headers.get("content-type") || "application/json", "cache-control": "no-store" }
+      });
+    }
     if (url.pathname === "/sync" && (request.method === "GET" || request.method === "POST")) {
       if (!env.GITHUB_TOKEN || !env.REPO_OWNER || !env.REPO_NAME) {
         return json({ error: "Sync service is not configured." }, 503);
